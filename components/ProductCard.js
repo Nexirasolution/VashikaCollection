@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Heart, ShoppingBag, Check } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { formatINR } from '@/lib/utils';
 import { getVariantTotalStock } from '@/lib/stock';
 import { useWishlist } from '@/components/WhishlistContext';
@@ -64,6 +63,7 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
   const outOfStock = totalStock <= 0;
   const lowStock = !outOfStock && totalStock <= 5;
 
+  // Size is optional: starts empty unless there is exactly one in-stock size.
   const [selectedSize, setSelectedSize] = useState(() =>
     sizeList.length === 1 && sizeList[0].stock > 0 ? sizeList[0].size : ''
   );
@@ -76,7 +76,9 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
     return () => clearTimeout(t);
   }, [added]);
 
-  const needsProductPage = OPTION_FIELDS.some((k) => product[k]?.length > 0) || !hasSizes;
+  // Only required options (sleeve/zip) force a trip to the product page.
+  // Size is optional, so products with no sizes can be added directly.
+  const needsProductPage = OPTION_FIELDS.some((k) => product[k]?.length > 0);
 
   const wishlistId = product.id ?? product._id ?? product.slug;
   const wishlisted = isWishlisted(wishlistId);
@@ -102,29 +104,25 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
       colorHex: variant?.colorHex,
       size: selectedSize,
       price,
-      stock: selectedStock,
+      // No size chosen means no size-specific cap, so don't let a 0 block the cart.
+      stock: selectedSize ? selectedStock : Infinity,
       qty: 1,
     };
   }
 
-  function requireSize() {
-    if (!selectedSize) {
-      toast.error('Please select a size');
-      return false;
-    }
-    return true;
-  }
-
   function handleAddToCart() {
-    if (!requireSize()) return;
     addItem(buildItem());
     setAdded(true);
   }
 
   function handleBuyNow() {
-    if (!requireSize()) return;
     addItem(buildItem());
     router.push('/checkout');
+  }
+
+  // Tapping the selected size again clears it, since size is optional.
+  function handleSizeClick(size) {
+    setSelectedSize((cur) => (cur === size ? '' : size));
   }
 
   return (
@@ -197,9 +195,9 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
         </div>
       </Link>
 
-      {/* Size chips */}
-      {!outOfStock && !needsProductPage && (
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Select size">
+      {/* Size chips (optional) */}
+      {!outOfStock && !needsProductPage && hasSizes && (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Select size (optional)">
           {sizeList.map((s) => {
             const soldOut = s.stock <= 0;
             const active = selectedSize === s.size;
@@ -208,7 +206,7 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
                 key={s.size}
                 type="button"
                 disabled={soldOut}
-                onClick={() => setSelectedSize(s.size)}
+                onClick={() => handleSizeClick(s.size)}
                 aria-pressed={active}
                 className="min-w-[30px] h-7 px-2 text-[11px] font-medium transition-colors"
                 style={{

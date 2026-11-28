@@ -73,10 +73,9 @@ export default function ProductClient({ product, related }) {
       shawlOptionId: shawlId,
     });
 
-  // Computed once per render (it was being recalculated in several inline functions)
+  // Stock is still enforced behind the scenes, but never shown to customers.
   const cap = stockFor(activeSize, activePantId, activeShawlId);
   const plusDisabled = !!activeSize && cap !== Infinity && qty >= cap;
-  const showLowStock = !!activeSize && cap !== Infinity && cap > 0 && cap <= 5;
 
   const prevImage = () => setActiveImage((i) => (i === 0 ? images.length - 1 : i - 1));
   const nextImage = () => setActiveImage((i) => (i === images.length - 1 ? 0 : i + 1));
@@ -101,18 +100,22 @@ export default function ProductClient({ product, related }) {
 
   function handleSizeChange(size) {
     setActiveSize(size);
+    // Size is optional: clearing it resets nothing but the quantity cap.
+    if (!size) return;
     const stock = stockFor(size, activePantId, activeShawlId);
     setQty((q) => (stock > 0 && stock !== Infinity ? Math.min(q, stock) : 1));
   }
 
   function handlePantChange(id) {
     setActivePantId(id);
+    if (!activeSize) return;
     const stock = stockFor(activeSize, id, activeShawlId);
     if (stock !== Infinity) setQty((q) => Math.min(q, Math.max(stock, 1)));
   }
 
   function handleShawlChange(id) {
     setActiveShawlId(id);
+    if (!activeSize) return;
     const stock = stockFor(activeSize, activePantId, id);
     if (stock !== Infinity) setQty((q) => Math.min(q, Math.max(stock, 1)));
   }
@@ -136,18 +139,19 @@ export default function ProductClient({ product, related }) {
         : null,
       price: unitPrice,
       qty,
-      stock: cap,
+      // No size chosen means no size-specific cap, so don't let a 0 block the cart.
+      stock: activeSize ? cap : Infinity,
     };
   }
 
-  // Shared by Add to Cart and Buy Now (previously duplicated)
+  // Shared by Add to Cart and Buy Now
   function validate() {
-    if (!activeSize) return toast.error('Please select a size'), false;
+    // Size is optional now; stock checks only apply when a size is chosen.
     if (product.sleeveOptions?.length && !activeSleeve) return toast.error('Please select a sleeve type'), false;
     if (product.zipOptions?.length && !activeZip) return toast.error('Please select a zip type'), false;
-    if (cap <= 0) return toast.error('This combination is out of stock'), false;
-    if (qty > cap) {
-      toast.error(`Only ${cap} left in stock`);
+    if (activeSize && cap <= 0) return toast.error('This option is currently unavailable'), false;
+    if (activeSize && cap !== Infinity && qty > cap) {
+      toast.error('Selected quantity is not available');
       setQty(cap);
       return false;
     }
@@ -369,7 +373,7 @@ export default function ProductClient({ product, related }) {
                 </button>
                 <span className="text-sm font-medium w-4 text-center" style={{ color: BLACK }}>{qty}</span>
                 <button
-                  onClick={() => setQty((q) => (cap > 0 && cap !== Infinity ? Math.min(cap, q + 1) : q + 1))}
+                  onClick={() => setQty((q) => (activeSize && cap > 0 && cap !== Infinity ? Math.min(cap, q + 1) : q + 1))}
                   disabled={plusDisabled}
                   className="text-base leading-none disabled:opacity-30 disabled:cursor-not-allowed"
                   style={{ color: BLACK }}
@@ -378,10 +382,6 @@ export default function ProductClient({ product, related }) {
                   +
                 </button>
               </div>
-              {showLowStock && (
-                <span className="text-xs font-medium" style={{ color: GOLD_DEEP }}>Only {cap} left</span>
-              )}
-              {sizeOutOfStock && <span className="text-xs" style={{ color: GREY }}>Out of stock</span>}
             </div>
 
             <div className="hidden sm:flex flex-col gap-2.5 mt-8">
@@ -391,7 +391,7 @@ export default function ProductClient({ product, related }) {
                 className="w-full flex items-center justify-center gap-2 font-medium py-3.5 transition-opacity active:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: BLACK, color: GOLD_BRIGHT, border: `1px solid ${BLACK}`, borderRadius: '4px' }}
               >
-                <Zap size={16} fill={GOLD_BRIGHT} /> {sizeOutOfStock ? 'Out of Stock' : 'Buy Now'}
+                <Zap size={16} fill={GOLD_BRIGHT} /> Buy Now
               </button>
               <button
                 onClick={handleAddToCart}
@@ -399,7 +399,7 @@ export default function ProductClient({ product, related }) {
                 className="w-full flex items-center justify-center gap-2 font-medium py-3.5 transition-opacity active:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ border: `1px solid ${BLACK}`, color: BLACK, background: PAPER, borderRadius: '4px' }}
               >
-                <ShoppingBag size={15} /> {sizeOutOfStock ? 'Out of Stock' : 'Add to Cart'}
+                <ShoppingBag size={15} /> Add to Cart
               </button>
             </div>
 
@@ -460,7 +460,7 @@ export default function ProductClient({ product, related }) {
               className="flex-1 flex items-center justify-center gap-1.5 font-medium py-2.5 text-sm disabled:opacity-40"
               style={{ background: BLACK, color: GOLD_BRIGHT, border: `1px solid ${BLACK}`, borderRadius: '4px' }}
             >
-              <Zap size={15} fill={GOLD_BRIGHT} /> {sizeOutOfStock ? 'Sold out' : 'Buy now'}
+              <Zap size={15} fill={GOLD_BRIGHT} /> Buy now
             </button>
           </div>,
           document.body

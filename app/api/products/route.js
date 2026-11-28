@@ -7,6 +7,7 @@ import Category from '@/models/Category';
 import slugify from 'slugify';
 import { requireAdmin } from '@/lib/apiAuth';
 import { generateSku } from '@/lib/sku';
+import { normalizeVariants } from '@/lib/normalizeVariants';
 
 // GET /api/products?category=slug&size=M&minPrice=0&maxPrice=2000&sort=newest&page=1&limit=20&flag=bestseller
 // Pass limit=all to skip pagination entirely and return every matching product.
@@ -25,14 +26,14 @@ export async function GET(req) {
         // Subcategory: only its own products.
         query.category = cat._id;
       } else {
-        // Main category: include its own products plus every subcategory's,
-        // so browsing a main category shows everything underneath it too.
+        // Main category: include its own products plus every subcategory's.
         const subcats = await Category.find({ parent: cat._id }).select('_id');
         const categoryIds = [cat._id, ...subcats.map((c) => c._id)];
         query.category = { $in: categoryIds };
       }
     }
 
+    // Products without sizes simply never match a size filter.
     const size = searchParams.get('size');
     if (size) query['variants.sizes.size'] = size;
 
@@ -50,12 +51,7 @@ export async function GET(req) {
     if (flag === 'active') query.isActiveSeller = true;
     if (flag === 'featured') query.isFeatured = true;
 
-    // "New Arrivals" hybrid fallback:
-    // 1. Try last 30 days within the current query scope (category/size/price already applied).
-    // 2. If nothing, widen to 90 days.
-    // 3. If still nothing, drop the date filter entirely — customer sees the
-    //    most recently added items regardless of age, sorted newest-first,
-    //    instead of an empty page.
+    // "New Arrivals" hybrid fallback: 30 days -> 90 days -> no date filter.
     if (flag === 'newarrival') {
       const cutoff30 = new Date();
       cutoff30.setDate(cutoff30.getDate() - 30);
@@ -73,8 +69,6 @@ export async function GET(req) {
       } else if (count90 > 0) {
         query.createdAt = { $gte: cutoff90 };
       }
-      // else: no date filter added — falls through to sort: newest below,
-      // returning the N most recent products in scope regardless of age.
     }
 
     const sort = searchParams.get('sort') || 'newest';
@@ -91,9 +85,6 @@ export async function GET(req) {
     const page = Number(searchParams.get('page') || 1);
     const limit = Number(limitParam || 24);
 
-    // Added `sizeChart` so any storefront view built off this list (e.g. a
-    // quick-view modal) can resolve the same product -> category size-chart
-    // fallback used on the full product detail page.
     let productsQuery = Product.find(query)
       .populate('category', 'name slug type sizeChart')
       .sort(sortMap[sort] || sortMap.newest);
@@ -133,14 +124,16 @@ export const POST = requireAdmin(async (req) => {
     const exists = await Product.findOne({ slug });
     if (exists) return NextResponse.json({ error: 'A product with this slug already exists' }, { status: 409 });
 
-    const basePrice = body.variants?.length
-      ? Math.min(...body.variants.map((v) => v.price))
+    const variants = normalizeVariants(body.variants);
+
+    const basePrice = variants?.length
+      ? Math.min(...variants.map((v) => v.price))
       : body.basePrice || 0;
 
     // body already carries sizeChart / isReadyToShip / sleeveOptions /
     // zipOptions / pantOptions / shawlOptions when the admin form sends
     // them — no extra handling needed here, they're embedded subdocuments.
-    const product = await Product.create({ ...body, slug, sku, basePrice });
+    const product = await Product.create({ ...body, variants, slug, sku, basePrice });
     return NextResponse.json({ product }, { status: 201 });
   } catch (err) {
     console.error('POST /api/products error:', err);

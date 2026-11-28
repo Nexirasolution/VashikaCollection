@@ -8,13 +8,18 @@ const VariantSchema = new mongoose.Schema(
     price: { type: Number, required: true },
     compareAtPrice: { type: Number, default: 0 },
 
+    // Sizes are OPTIONAL. If this array is empty, the variant has no sizes
+    // (sarees, dupattas, some jewellery...) and `stock` below is used.
     sizes: [
       {
         size: { type: String, required: true },
         stock: { type: Number, default: 0 },
         sku: { type: String }
       }
-    ]
+    ],
+
+    // Stock for variants WITHOUT sizes. Ignored when `sizes` has entries.
+    stock: { type: Number, default: 0 }
   },
   { _id: true }
 );
@@ -48,24 +53,16 @@ const ProductSchema = new mongoose.Schema(
     // falls back to this product's category.sizeChart instead.
     sizeChart: [{ type: String }],
 
-    // One or more optional product videos (e.g. a try-on or fabric-drape
-    // clip). Shown on the storefront PDP below the image gallery. Uploaded
-    // through the same /api/upload endpoint as images — Cloudinary's
-    // resource_type: 'auto' detects and stores it as a video asset.
+    // One or more optional product videos. Shown on the storefront PDP below
+    // the image gallery. Uploaded through the same /api/upload endpoint as
+    // images — Cloudinary's resource_type: 'auto' stores it as a video asset.
     videos: [{ type: String }],
 
-    // Product-level (not per-variant) sleeve/zip options. Admin picks which
-    // of these apply to this product; if a product has any sleeveOptions,
-    // the customer must pick one on the PDP before adding to cart. Same
-    // for zipOptions. Products where these don't apply (sarees, dupattas,
-    // jewellery, etc) simply leave these empty and no selector is shown.
+    // Product-level (not per-variant) sleeve/zip options.
     sleeveOptions: [{ type: String, enum: ['Full Sleeve', 'Half Sleeve', 'Elbow Sleeve', 'Sleeveless'] }],
     zipOptions: [{ type: String, enum: ['With Zip', 'Without Zip'] }],
 
-    // Optional add-ons — admin can add any number of named pant/shawl
-    // options, each with its own image, extra price, and stock. Customer
-    // picks at most one of each (or none, i.e. "without pant"/"without
-    // shawl"). Empty array = no selector shown on the storefront.
+    // Optional add-ons — customer picks at most one of each (or none).
     pantOptions: [AddonOptionSchema],
     shawlOptions: [AddonOptionSchema],
 

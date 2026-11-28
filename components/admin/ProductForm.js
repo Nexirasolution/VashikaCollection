@@ -14,6 +14,8 @@ const LINE = '#EEE3DA';
 const PAPER = '#FFFFFF';
 const DISABLED_BG = '#F7F2EC';
 
+// Sizes are optional: a new variant starts with NO size rows and a plain
+// `stock` field. Adding a size row switches the variant to per-size stock.
 function emptyVariant() {
   return {
     color: '',
@@ -21,7 +23,8 @@ function emptyVariant() {
     images: [''],
     price: '',
     compareAtPrice: '',
-    sizes: [{ size: '', stock: 0, sku: '' }],
+    stock: '',
+    sizes: [],
   };
 }
 
@@ -237,8 +240,7 @@ function AddonOptionsEditor({ title, options, onAdd, onUpdate, onRemove }) {
   );
 }
 
-// Video upload slot — mirrors ImageSlot's upload pattern but renders a
-// playable <video> thumbnail instead of an <img>, and accepts video/* files.
+// Video upload slot — renders a playable <video> thumbnail.
 function VideoSlot({ value, uploading, onRemove }) {
   return (
     <div className="relative overflow-hidden" style={{ borderRadius: '4px', border: `1px solid ${LINE}` }}>
@@ -278,6 +280,12 @@ export default function ProductForm({ initial, productId }) {
     };
     return {
       ...base,
+      // Make sure every variant has `sizes` (array) and `stock` so inputs stay controlled
+      variants: (base.variants || []).map((v) => ({
+        ...v,
+        sizes: v.sizes || [],
+        stock: v.stock ?? '',
+      })),
       sizeChart: normalizeSizeChart(base.sizeChart),
       videos: base.videos || [],
       sleeveOptions: base.sleeveOptions || [],
@@ -352,7 +360,7 @@ export default function ProductForm({ initial, productId }) {
   function addSize(vIdx) {
     setForm((f) => {
       const variants = [...f.variants];
-      variants[vIdx] = { ...variants[vIdx], sizes: [...variants[vIdx].sizes, { size: '', stock: 0, sku: '' }] };
+      variants[vIdx] = { ...variants[vIdx], sizes: [...(variants[vIdx].sizes || []), { size: '', stock: 0, sku: '' }] };
       return { ...f, variants };
     });
   }
@@ -415,9 +423,7 @@ export default function ProductForm({ initial, productId }) {
   }
 
   // Videos — supports multiple files, uploaded one at a time through the
-  // same /api/upload endpoint used for images. Cloudinary's
-  // resource_type: 'auto' detects the file as video and returns a
-  // playable secure_url.
+  // same /api/upload endpoint used for images.
   async function handleVideoFilesChange(e) {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -476,13 +482,21 @@ export default function ProductForm({ initial, productId }) {
           stock: Number(o.stock) || 0,
           sku: o.sku || '',
         })),
-      variants: form.variants.map((v) => ({
-        ...v,
-        price: Number(v.price),
-        compareAtPrice: Number(v.compareAtPrice) || 0,
-        images: v.images.filter(Boolean),
-        sizes: v.sizes.map((s) => ({ ...s, stock: Number(s.stock) })),
-      })),
+      variants: form.variants.map((v) => {
+        // Sizes are optional: drop blank rows. If none remain, the variant
+        // uses its own plain `stock`; otherwise stock is tracked per size.
+        const cleanSizes = (v.sizes || [])
+          .filter((s) => s.size && String(s.size).trim())
+          .map((s) => ({ ...s, size: String(s.size).trim(), stock: Number(s.stock) || 0 }));
+        return {
+          ...v,
+          price: Number(v.price),
+          compareAtPrice: Number(v.compareAtPrice) || 0,
+          images: v.images.filter(Boolean),
+          sizes: cleanSizes,
+          stock: cleanSizes.length ? 0 : Number(v.stock) || 0,
+        };
+      }),
     };
     delete payload.sku;
 
@@ -611,8 +625,7 @@ export default function ProductForm({ initial, productId }) {
           </div>
 
           {/* Product videos — optional, shown on the storefront PDP below
-              the image gallery. Accepts any video file; upload goes through
-              the same /api/upload endpoint as images. */}
+              the image gallery. */}
           <div className="sm:col-span-2">
             <label style={labelStyle}>
               Product Videos <span style={{ fontWeight: '400', textTransform: 'none', letterSpacing: 0 }}>
@@ -637,10 +650,7 @@ export default function ProductForm({ initial, productId }) {
             <input ref={videoFileRef} type="file" accept="video/*" multiple className="hidden" onChange={handleVideoFilesChange} />
           </div>
 
-          {/* Sleeve/Zip options — product-level, not per-variant. Admin picks
-              which apply to this product; customers choose one of each on
-              the PDP before adding to cart. Leave both unchecked for products
-              where they don't apply (sarees, dupattas, jewellery, etc). */}
+          {/* Sleeve/Zip options — product-level, not per-variant. */}
           <div className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
             <div>
               <label style={labelStyle}>
@@ -737,130 +747,157 @@ export default function ProductForm({ initial, productId }) {
           </button>
         </div>
 
-        {form.variants.map((v, vIdx) => (
-          <div key={vIdx} style={cardStyle}>
-            {/* Variant header */}
-            <div
-              className="flex justify-between items-center mb-3 pb-2"
-              style={{ borderBottom: `1px solid ${LINE}` }}
-            >
-              <span style={{ fontWeight: '500', fontSize: '13px', color: INK, fontFamily: 'sans-serif' }}>
-                Variant {vIdx + 1}
-              </span>
-              {form.variants.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeVariant(vIdx)}
-                  style={{ color: INK_SOFT, cursor: 'pointer' }}
-                >
-                  <Trash2 size={16} />
-                </button>
-              )}
-            </div>
-
-            <div className="grid sm:grid-cols-4 gap-3 mb-3">
-              <input
-                placeholder="Color name (e.g. Green)"
-                style={inputStyle}
-                value={v.color}
-                onChange={(e) => updateVariant(vIdx, 'color', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                onBlur={(e) => (e.target.style.borderColor = LINE)}
-              />
-              <input
-                type="color"
-                style={{ ...inputStyle, padding: '4px', height: '40px' }}
-                value={v.colorHex}
-                onChange={(e) => updateVariant(vIdx, 'colorHex', e.target.value)}
-              />
-              <input
-                placeholder="Price ₹"
-                type="number"
-                style={inputStyle}
-                value={v.price}
-                onChange={(e) => updateVariant(vIdx, 'price', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                onBlur={(e) => (e.target.style.borderColor = LINE)}
-              />
-              <input
-                placeholder="Compare-at price ₹"
-                type="number"
-                style={inputStyle}
-                value={v.compareAtPrice}
-                onChange={(e) => updateVariant(vIdx, 'compareAtPrice', e.target.value)}
-                onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                onBlur={(e) => (e.target.style.borderColor = LINE)}
-              />
-            </div>
-
-            <p style={{ fontSize: '12px', color: INK_SOFT, fontFamily: 'sans-serif', marginBottom: '8px', fontWeight: '500' }}>
-              Images for this colour — click thumbnail to upload
-            </p>
-            {v.images.map((img, imgIdx) => (
-              <ImageSlot
-                key={imgIdx}
-                value={img}
-                onChange={(url) => updateVariantImage(vIdx, imgIdx, url)}
-                onRemove={() => removeVariantImage(vIdx, imgIdx)}
-                showRemove={v.images.length > 1}
-              />
-            ))}
-            <button
-              type="button"
-              onClick={() => addVariantImage(vIdx)}
-              style={{ fontSize: '12px', color: PEACH, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '12px', cursor: 'pointer' }}
-            >
-              + Add another image
-            </button>
-
-            <p style={{ fontSize: '12px', color: INK_SOFT, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '6px' }}>
-              Sizes &amp; Stock
-            </p>
-            {v.sizes.map((s, sIdx) => (
-              <div key={sIdx} className="flex gap-2 mb-2 items-center">
-                <input
-                  placeholder="Size (e.g. M, 38, Free Size)"
-                  style={{ ...inputStyle, width: '140px', marginTop: 0 }}
-                  value={s.size}
-                  onChange={(e) => updateSize(vIdx, sIdx, 'size', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                  onBlur={(e) => (e.target.style.borderColor = LINE)}
-                />
-                <input
-                  type="number"
-                  placeholder="Stock"
-                  style={{ ...inputStyle, width: '90px', marginTop: 0 }}
-                  value={s.stock}
-                  onChange={(e) => updateSize(vIdx, sIdx, 'stock', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                  onBlur={(e) => (e.target.style.borderColor = LINE)}
-                />
-                <input
-                  placeholder="SKU (optional)"
-                  style={{ ...inputStyle, flex: 1, marginTop: 0 }}
-                  value={s.sku}
-                  onChange={(e) => updateSize(vIdx, sIdx, 'sku', e.target.value)}
-                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
-                  onBlur={(e) => (e.target.style.borderColor = LINE)}
-                />
-                <button
-                  type="button"
-                  onClick={() => removeSize(vIdx, sIdx)}
-                  style={{ color: INK_SOFT, cursor: 'pointer', flexShrink: 0 }}
-                >
-                  <Trash2 size={14} />
-                </button>
+        {form.variants.map((v, vIdx) => {
+          const hasSizes = (v.sizes || []).length > 0;
+          return (
+            <div key={vIdx} style={cardStyle}>
+              {/* Variant header */}
+              <div
+                className="flex justify-between items-center mb-3 pb-2"
+                style={{ borderBottom: `1px solid ${LINE}` }}
+              >
+                <span style={{ fontWeight: '500', fontSize: '13px', color: INK, fontFamily: 'sans-serif' }}>
+                  Variant {vIdx + 1}
+                </span>
+                {form.variants.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeVariant(vIdx)}
+                    style={{ color: INK_SOFT, cursor: 'pointer' }}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
               </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => addSize(vIdx)}
-              style={{ fontSize: '12px', color: PEACH, fontFamily: 'sans-serif', fontWeight: '500', cursor: 'pointer' }}
-            >
-              + Add size
-            </button>
-          </div>
-        ))}
+
+              <div className="grid sm:grid-cols-4 gap-3 mb-3">
+                <input
+                  placeholder="Color name (e.g. Green)"
+                  style={inputStyle}
+                  value={v.color}
+                  onChange={(e) => updateVariant(vIdx, 'color', e.target.value)}
+                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                  onBlur={(e) => (e.target.style.borderColor = LINE)}
+                />
+                <input
+                  type="color"
+                  style={{ ...inputStyle, padding: '4px', height: '40px' }}
+                  value={v.colorHex}
+                  onChange={(e) => updateVariant(vIdx, 'colorHex', e.target.value)}
+                />
+                <input
+                  placeholder="Price ₹"
+                  type="number"
+                  style={inputStyle}
+                  value={v.price}
+                  onChange={(e) => updateVariant(vIdx, 'price', e.target.value)}
+                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                  onBlur={(e) => (e.target.style.borderColor = LINE)}
+                />
+                <input
+                  placeholder="Compare-at price ₹"
+                  type="number"
+                  style={inputStyle}
+                  value={v.compareAtPrice}
+                  onChange={(e) => updateVariant(vIdx, 'compareAtPrice', e.target.value)}
+                  onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                  onBlur={(e) => (e.target.style.borderColor = LINE)}
+                />
+              </div>
+
+              <p style={{ fontSize: '12px', color: INK_SOFT, fontFamily: 'sans-serif', marginBottom: '8px', fontWeight: '500' }}>
+                Images for this colour — click thumbnail to upload
+              </p>
+              {v.images.map((img, imgIdx) => (
+                <ImageSlot
+                  key={imgIdx}
+                  value={img}
+                  onChange={(url) => updateVariantImage(vIdx, imgIdx, url)}
+                  onRemove={() => removeVariantImage(vIdx, imgIdx)}
+                  showRemove={v.images.length > 1}
+                />
+              ))}
+              <button
+                type="button"
+                onClick={() => addVariantImage(vIdx)}
+                style={{ fontSize: '12px', color: PEACH, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '12px', cursor: 'pointer' }}
+              >
+                + Add another image
+              </button>
+
+              {/* Stock + sizes. Sizes are OPTIONAL: with no size rows the
+                  variant uses a single stock number; adding a size row
+                  switches to per-size stock. */}
+              <p style={{ fontSize: '12px', color: INK_SOFT, fontFamily: 'sans-serif', fontWeight: '500', marginBottom: '6px' }}>
+                {hasSizes ? 'Sizes & Stock' : 'Stock'}{' '}
+                <span style={{ fontWeight: '400' }}>
+                  {hasSizes
+                    ? '(remove all sizes to use a single stock number instead)'
+                    : '(sizes are optional — add sizes only if this product comes in sizes)'}
+                </span>
+              </p>
+
+              {!hasSizes && (
+                <div className="mb-2" style={{ maxWidth: '200px' }}>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Stock"
+                    style={{ ...inputStyle, marginTop: 0 }}
+                    value={v.stock ?? ''}
+                    onChange={(e) => updateVariant(vIdx, 'stock', e.target.value)}
+                    onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                    onBlur={(e) => (e.target.style.borderColor = LINE)}
+                  />
+                </div>
+              )}
+
+              {(v.sizes || []).map((s, sIdx) => (
+                <div key={sIdx} className="flex gap-2 mb-2 items-center">
+                  <input
+                    placeholder="Size (e.g. M, 38, Free Size)"
+                    style={{ ...inputStyle, width: '140px', marginTop: 0 }}
+                    value={s.size}
+                    onChange={(e) => updateSize(vIdx, sIdx, 'size', e.target.value)}
+                    onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                    onBlur={(e) => (e.target.style.borderColor = LINE)}
+                  />
+                  <input
+                    type="number"
+                    placeholder="Stock"
+                    style={{ ...inputStyle, width: '90px', marginTop: 0 }}
+                    value={s.stock}
+                    onChange={(e) => updateSize(vIdx, sIdx, 'stock', e.target.value)}
+                    onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                    onBlur={(e) => (e.target.style.borderColor = LINE)}
+                  />
+                  <input
+                    placeholder="SKU (optional)"
+                    style={{ ...inputStyle, flex: 1, marginTop: 0 }}
+                    value={s.sku}
+                    onChange={(e) => updateSize(vIdx, sIdx, 'sku', e.target.value)}
+                    onFocus={(e) => (e.target.style.borderColor = PEACH)}
+                    onBlur={(e) => (e.target.style.borderColor = LINE)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeSize(vIdx, sIdx)}
+                    style={{ color: INK_SOFT, cursor: 'pointer', flexShrink: 0 }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => addSize(vIdx)}
+                style={{ fontSize: '12px', color: PEACH, fontFamily: 'sans-serif', fontWeight: '500', cursor: 'pointer' }}
+              >
+                + Add size
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       {/* Pant Options — optional, product-level, admin can add any number */}

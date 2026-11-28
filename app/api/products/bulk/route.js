@@ -8,7 +8,9 @@ import { requireAdmin } from '@/lib/apiAuth';
 // POST /api/products/bulk
 // body: {
 //   category, skuPrefix, description, fabric,
-//   price, compareAtPrice, sizes: [{ size, stock }],
+//   price, compareAtPrice,
+//   sizes: [{ size, stock }]   // OPTIONAL
+//   stock: number              // used ONLY when `sizes` is empty (no-size products)
 //   images: [url, url, ...], tags,
 //   isReadyToShip, sizeChart: [url, url, ...],
 //   sleeveOptions: [ 'Full Sleeve' | 'Half Sleeve' | 'Elbow Sleeve' | 'Sleeveless', ... ],
@@ -17,17 +19,11 @@ import { requireAdmin } from '@/lib/apiAuth';
 // Creates ONE product per image.
 // - Title = auto-derived from the CATEGORY name + zero-padded number,
 //   e.g. category "Silk Sarees" -> SILKSAREES001, SILKSAREES002...
-//   (continues from the highest existing number for that title-code in
-//   that category, so repeated bulk uploads don't collide)
 // - SKU = admin-typed short code + zero-padded number, e.g. "MT" -> MT001, MT002...
-//   (continues from the highest existing SKU with that code, globally,
-//   since SKU is a global-unique field)
+// - Sizes are optional. If at least one size is sent, stock is tracked per size.
+//   If none are sent, `stock` is stored on the variant itself.
 // - isReadyToShip / sizeChart / sleeveOptions / zipOptions, if provided, are
 //   applied identically to every product created in this batch.
-//   sizeChart is optional — if omitted, the storefront falls back to the
-//   category's own size chart images. sleeveOptions/zipOptions are optional
-//   product-level attributes — if omitted, no sleeve/zip selector shows on
-//   the storefront for these products.
 //   Pant/Shawl add-on options aren't set here (they're per-product) — set
 //   them afterward on each product's own edit page.
 export const POST = requireAdmin(async (req) => {
@@ -43,6 +39,7 @@ export const POST = requireAdmin(async (req) => {
       price,
       compareAtPrice = 0,
       sizes = [],
+      stock,
       images = [],
       tags = [],
       isReadyToShip = false,
@@ -63,11 +60,23 @@ export const POST = requireAdmin(async (req) => {
     if (!price || Number(price) <= 0) {
       return NextResponse.json({ error: 'Price is required' }, { status: 400 });
     }
-    const sizeEntries = (sizes || [])
-      .filter((s) => s.size)
-      .map((s) => ({ size: s.size, stock: Number(s.stock) || 0 }));
+
+    // Sizes are OPTIONAL. Keep only rows that actually have a size name.
+    const sizeEntries = (Array.isArray(sizes) ? sizes : [])
+      .filter((s) => s?.size && String(s.size).trim())
+      .map((s) => ({ size: String(s.size).trim(), stock: Number(s.stock) || 0 }));
+
+    // With no sizes, a plain stock number is required instead.
+    let variantStock = 0;
     if (sizeEntries.length === 0) {
-      return NextResponse.json({ error: 'At least one size with stock is required' }, { status: 400 });
+      const parsed = Number(stock);
+      if (stock === undefined || stock === null || stock === '' || Number.isNaN(parsed) || parsed < 0) {
+        return NextResponse.json(
+          { error: 'Enter stock for at least one size, or a plain stock quantity if the product has no sizes' },
+          { status: 400 }
+        );
+      }
+      variantStock = parsed;
     }
 
     // Accept either an array of image URLs (current format) or a single
@@ -76,10 +85,7 @@ export const POST = requireAdmin(async (req) => {
       ? sizeChart.filter(Boolean)
       : (sizeChart ? [sizeChart] : []);
 
-    // Validate sleeve/zip options against the schema's allowed enum values,
-    // so a bad value from a stale client can't silently fail product
-    // creation for the whole batch (Mongoose enum validation would reject
-    // the entire document otherwise).
+    // Validate sleeve/zip options against the schema's allowed enum values.
     const ALLOWED_SLEEVE = ['Full Sleeve', 'Half Sleeve', 'Elbow Sleeve', 'Sleeveless'];
     const ALLOWED_ZIP = ['With Zip', 'Without Zip'];
     const sleeveOptionsClean = Array.isArray(sleeveOptions)
@@ -123,7 +129,7 @@ export const POST = requireAdmin(async (req) => {
       if (match) maxTitleNum = Math.max(maxTitleNum, parseInt(match[1], 10));
     }
 
-    // Continue SKU numbering from the highest existing SKUCODE### (global, SKU is unique across all products)
+    // Continue SKU numbering from the highest existing SKUCODE### (global)
     const existingSkus = await Product.find({
       sku: { $regex: `^${skuCode}\\d+$`, $options: 'i' },
     }).select('sku');
@@ -165,7 +171,8 @@ export const POST = requireAdmin(async (req) => {
           images: [images[i]],
           price: Number(price),
           compareAtPrice: Number(compareAtPrice) || 0,
-          sizes: sizeEntries.map((s) => ({ ...s })),
+          sizes: sizeEntries.map((s) => ({ ...s })), // [] when the product has no sizes
+          stock: sizeEntries.length ? 0 : variantStock,
         };
 
         const product = await Product.create({

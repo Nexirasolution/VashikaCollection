@@ -109,6 +109,11 @@ export default function ColorSizeSelector({
   const sizeStock = (size) => activeVariant?.sizes?.find((s) => s.size === size)?.stock ?? 0;
 
   const hasColors = variants?.some((v) => v.color && v.color.trim());
+  // Sizes are optional — when the active variant has none, the whole size
+  // block (selector, stock note, size chart link) is hidden and the variant's
+  // own `stock` field is used instead.
+  const hasSizes = Array.isArray(activeVariant?.sizes) && activeVariant.sizes.length > 0;
+  const noSizeStock = activeVariant?.stock ?? 0;
   const hasSizeChart = Array.isArray(sizeChartImages) && sizeChartImages.length > 0;
   const hasSleeveOptions = Array.isArray(sleeveOptions) && sleeveOptions.length > 0;
   const hasZipOptions = Array.isArray(zipOptions) && zipOptions.length > 0;
@@ -169,57 +174,75 @@ export default function ColorSizeSelector({
         </div>
       )}
 
-      {/* Size selector */}
-      <div>
-        <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>
-          {isJewellery ? 'Ring/Bangle Size' : 'Size'}
-        </p>
-
-        <div className="flex gap-2 flex-wrap">
-          {activeVariant?.sizes?.map((s) => {
-            const outOfStock = s.stock <= 0;
-            const active = activeSize === s.size;
-            return (
-              <button
-                key={s.size}
-                disabled={outOfStock}
-                onClick={() => onSizeChange(s.size)}
-                className="min-w-[40px] h-[36px] px-2.5 text-sm font-medium transition-colors"
-                style={{
-                  borderRadius: '4px',
-                  border: `1px solid ${outOfStock ? LINE : active ? INK : LINE}`,
-                  background: active ? INK : PAPER,
-                  color: outOfStock ? DISABLED : active ? PAPER : INK,
-                  textDecoration: outOfStock ? 'line-through' : 'none',
-                  cursor: outOfStock ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {s.size}
-              </button>
-            );
-          })}
-        </div>
-
-        {activeSize && sizeStock(activeSize) <= 5 && sizeStock(activeSize) > 0 && (
-          <p className="mt-2.5 text-xs font-medium" style={{ color: INK }}>
-            Only {sizeStock(activeSize)} left in stock
+      {/* Size selector — optional, only rendered when this variant has sizes */}
+      {hasSizes ? (
+        <div>
+          <p className="text-sm mb-2.5" style={{ color: INK_SOFT }}>
+            {isJewellery ? 'Ring/Bangle Size' : 'Size'}
           </p>
-        )}
 
-        {/* Size chart — shown directly below the size selector. Resolved by
-            the parent as product.sizeChart, falling back to category.sizeChart.
-            Opens a swipeable carousel when there's more than one image. */}
-        {hasSizeChart && (
-          <button
-            type="button"
-            onClick={onViewSizeChart}
-            className="mt-2.5 text-xs font-medium underline underline-offset-2"
-            style={{ color: INK_SOFT }}
-          >
-            View size chart{sizeChartImages.length > 1 ? ` (${sizeChartImages.length})` : ''}
-          </button>
-        )}
-      </div>
+          <div className="flex gap-2 flex-wrap">
+            {activeVariant.sizes.map((s) => {
+              const outOfStock = s.stock <= 0;
+              const active = activeSize === s.size;
+              return (
+                <button
+                  key={s.size}
+                  disabled={outOfStock}
+                  onClick={() => onSizeChange(s.size)}
+                  className="min-w-[40px] h-[36px] px-2.5 text-sm font-medium transition-colors"
+                  style={{
+                    borderRadius: '4px',
+                    border: `1px solid ${outOfStock ? LINE : active ? INK : LINE}`,
+                    background: active ? INK : PAPER,
+                    color: outOfStock ? DISABLED : active ? PAPER : INK,
+                    textDecoration: outOfStock ? 'line-through' : 'none',
+                    cursor: outOfStock ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {s.size}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeSize && sizeStock(activeSize) <= 5 && sizeStock(activeSize) > 0 && (
+            <p className="mt-2.5 text-xs font-medium" style={{ color: INK }}>
+              Only {sizeStock(activeSize)} left in stock
+            </p>
+          )}
+
+          {/* Size chart — shown directly below the size selector. Resolved by
+              the parent as product.sizeChart, falling back to category.sizeChart.
+              Opens a swipeable carousel when there's more than one image. */}
+          {hasSizeChart && (
+            <button
+              type="button"
+              onClick={onViewSizeChart}
+              className="mt-2.5 text-xs font-medium underline underline-offset-2"
+              style={{ color: INK_SOFT }}
+            >
+              View size chart{sizeChartImages.length > 1 ? ` (${sizeChartImages.length})` : ''}
+            </button>
+          )}
+        </div>
+      ) : (
+        // No sizes: show a stock note straight from variant.stock
+        activeVariant && (
+          <>
+            {noSizeStock > 0 && noSizeStock <= 5 && (
+              <p className="text-xs font-medium" style={{ color: INK }}>
+                Only {noSizeStock} left in stock
+              </p>
+            )}
+            {noSizeStock <= 0 && (
+              <p className="text-xs font-medium" style={{ color: INK_SOFT }}>
+                Out of stock
+              </p>
+            )}
+          </>
+        )
+      )}
 
       {/* Sleeve type selector — product-level, shown only if the admin
           picked one or more allowed options for this product. */}

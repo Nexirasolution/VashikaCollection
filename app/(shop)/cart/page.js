@@ -46,6 +46,11 @@ export default function CartPage() {
       <div className="space-y-0">
         {items.map((item, idx) => {
           const key = cartKey(item);
+          // Size is optional, so only show the parts that were actually chosen.
+          const details = [
+            item.color && `Color: ${item.color}`,
+            item.size && `Size: ${item.size}`,
+          ].filter(Boolean);
           return (
             <div
               key={key}
@@ -63,9 +68,11 @@ export default function CartPage() {
               {/* Product info */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm line-clamp-1" style={{ color: INK }}>{item.name}</p>
-                <p className="text-xs mt-1" style={{ color: INK_SOFT }}>
-                  Color: {item.color} &nbsp;·&nbsp; Size: {item.size}
-                </p>
+                {details.length > 0 && (
+                  <p className="text-xs mt-1" style={{ color: INK_SOFT }}>
+                    {details.join('  ·  ')}
+                  </p>
+                )}
                 <p className="text-sm mt-1.5 font-medium" style={{ color: GOLD_DEEP }}>{formatINR(item.price)}</p>
 
                 {/* Qty controls + remove */}

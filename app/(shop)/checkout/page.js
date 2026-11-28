@@ -112,7 +112,7 @@ export default function CheckoutPage() {
           items: items.map((i) => ({
             productId: i.productId,
             variantId: i.variantId,
-            size: i.size,
+            size: i.size || '',
             qty: i.qty,
             name: i.name,
           })),
@@ -166,7 +166,7 @@ export default function CheckoutPage() {
     const orderItems = items.map((i) => ({
       productId: i.productId,
       variantId: i.variantId,
-      size: i.size,
+      size: i.size || '',
       sleeveType: i.sleeveType || '',
       zipType: i.zipType || '',
       qty: i.qty,
@@ -353,14 +353,18 @@ export default function CheckoutPage() {
           <h2 className={sectionHeadClass} style={{ fontFamily: FONT_SERIF, color: INK }}>Order summary</h2>
 
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-            {items.map((i, idx) => (
-              <div key={idx} className="flex justify-between text-sm py-1 gap-2" style={{ color: INK_SOFT }}>
-                <span className="truncate">
-                  {i.name} ({[i.color, i.size, i.sleeveType, i.zipType].filter(Boolean).join('/')}) ×{i.qty}
-                </span>
-                <span className="shrink-0" style={{ color: INK }}>{formatINR(i.price * i.qty)}</span>
-              </div>
-            ))}
+            {items.map((i, idx) => {
+              // Size (and other options) are optional, so skip empty ones and the empty "()".
+              const opts = [i.color, i.size, i.sleeveType, i.zipType].filter(Boolean).join('/');
+              return (
+                <div key={idx} className="flex justify-between text-sm py-1 gap-2" style={{ color: INK_SOFT }}>
+                  <span className="truncate">
+                    {i.name}{opts ? ` (${opts})` : ''} ×{i.qty}
+                  </span>
+                  <span className="shrink-0" style={{ color: INK }}>{formatINR(i.price * i.qty)}</span>
+                </div>
+              );
+            })}
           </div>
 
           {/* <div className="flex gap-2 mt-4">

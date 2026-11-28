@@ -18,23 +18,22 @@ export default function BulkAddProductsPage() {
   const [compareAtPrice, setCompareAtPrice] = useState('');
   const [stockBySize, setStockBySize] = useState({}); // { S: 10, M: 10, ... }
 
+  // Sizes are optional. If no size stock is entered, this plain stock number
+  // is used for every product in the batch.
+  const [noSizeStock, setNoSizeStock] = useState('');
+
   // Applies to every product created in this batch
   const [isReadyToShip, setIsReadyToShip] = useState(false);
 
-  // Optional garment attributes — product-level, multi-select. Applied to
-  // every product in this batch. Leave both unchecked for categories where
-  // these don't apply (sarees, dupattas, etc). Customers will pick one of
-  // each on the storefront PDP if any are checked here.
+  // Optional garment attributes — product-level, multi-select.
   const [sleeveOptions, setSleeveOptions] = useState([]);
   const [zipOptions, setZipOptions] = useState([]);
 
-  // Optional — one or more shared size chart images applied to every
-  // product in this batch. Leave empty to fall back to the category's
-  // size chart instead.
+  // Optional shared size chart images (falls back to the category's chart).
   const [sizeChart, setSizeChart] = useState([]);
   const [sizeChartUploading, setSizeChartUploading] = useState(false);
 
-  // Fallback for categories that have no predefined sizes configured
+  // Manually-added sizes (useful when the category has no predefined sizes)
   const [manualSizeName, setManualSizeName] = useState('');
   const [manualSizeStock, setManualSizeStock] = useState('');
   const [manualSizes, setManualSizes] = useState([]); // [{ size, stock }]
@@ -110,8 +109,6 @@ export default function BulkAddProductsPage() {
     return data.url;
   }
 
-  // Size chart — supports multiple images. Selecting several files at once
-  // uploads each in turn and appends every resulting URL to the shared array.
   async function handleSizeChartFilesChange(e) {
     const selected = Array.from(e.target.files || []);
     if (selected.length === 0) return;
@@ -155,11 +152,9 @@ export default function BulkAddProductsPage() {
 
     const sizes = [...fromPredefined, ...fromManual];
 
-    if (sizes.length === 0) {
-      if (categorySizes.length === 0) {
-        return toast.error('This category has no sizes configured — add a size manually below, or set sizes on the category first.');
-      }
-      return toast.error('Enter stock for at least one size');
+    // Sizes are optional — with none, a plain stock quantity is required.
+    if (sizes.length === 0 && (noSizeStock === '' || Number(noSizeStock) < 0)) {
+      return toast.error('Enter stock for at least one size, or a plain stock quantity if the products have no sizes');
     }
 
     setSubmitting(true);
@@ -183,6 +178,7 @@ export default function BulkAddProductsPage() {
           price: Number(price),
           compareAtPrice: Number(compareAtPrice) || 0,
           sizes,
+          stock: sizes.length ? 0 : Number(noSizeStock),
           images: imageUrls,
           isReadyToShip,
           sizeChart,
@@ -214,13 +210,16 @@ export default function BulkAddProductsPage() {
     }
   }
 
+  const hasAnySizeStock =
+    Object.values(stockBySize).some((v) => v !== '') || manualSizes.length > 0;
+
   return (
     <div className="max-w-3xl">
       <h1 className="font-display text-2xl font-bold text-brand-magenta mb-1">Bulk Add Products</h1>
       <p className="text-sm text-brand-ink/50 mb-6">
         One category, description, and fabric applied to every product. Each image you upload becomes
         its own product — titles are generated automatically from the category, and SKUs from the code below.
-        Pant/Shawl add-on options can be set afterward from each product's own edit page.
+        Sizes are optional. Pant/Shawl add-on options can be set afterward from each product's own edit page.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -301,11 +300,7 @@ export default function BulkAddProductsPage() {
           />
         </div>
 
-        {/* Sleeve Type / Zip Type — product-level, multi-select. Applied to
-            every product in this batch. Leave both unchecked for categories
-            where these don't apply (sarees, dupattas, etc). If any are
-            checked, customers must choose one of each on the storefront
-            before adding the product to cart. */}
+        {/* Sleeve Type / Zip Type — product-level, multi-select. */}
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-2">Sleeve Type Options (optional)</label>
@@ -390,10 +385,13 @@ export default function BulkAddProductsPage() {
           Mark all products in this batch as "Ready to Ship"
         </label>
 
-        {/* Predefined sizes from the category */}
+        {/* Predefined sizes from the category — all optional */}
         {categorySizes.length > 0 && (
           <div>
-            <label className="block text-sm font-medium mb-2">Stock per size (applies to every product)</label>
+            <label className="block text-sm font-medium mb-1">Stock per size (optional — applies to every product)</label>
+            <p className="text-xs text-brand-ink/40 mb-2">
+              Leave all blank if these products have no sizes, and use the plain stock field below instead.
+            </p>
             <div className="flex flex-wrap gap-3">
               {categorySizes.map((size) => (
                 <div key={size} className="flex items-center gap-2">
@@ -412,12 +410,13 @@ export default function BulkAddProductsPage() {
           </div>
         )}
 
-        {/* Fallback: category has no sizes configured, let admin add sizes manually for this batch */}
+        {/* Manual sizes — optional, available for any category */}
         {category && categorySizes.length === 0 && (
           <div className="border border-brand-gold/40 bg-brand-gold/5 rounded-lg p-3">
-            <p className="text-sm font-medium mb-1">No sizes configured for this category</p>
+            <p className="text-sm font-medium mb-1">Sizes (optional)</p>
             <p className="text-xs text-brand-ink/50 mb-3">
-              Add sizes here for this batch, or go to Categories and set sizes so this shows automatically next time.
+              This category has no predefined sizes. Add sizes here only if these products come in sizes,
+              otherwise skip this and fill in the plain stock field below.
             </p>
 
             <div className="flex flex-wrap items-end gap-2 mb-3">
@@ -467,6 +466,27 @@ export default function BulkAddProductsPage() {
             )}
           </div>
         )}
+
+        {/* Plain stock — used when no size stock is entered above */}
+        <div className="max-w-xs">
+          <label className="block text-sm font-medium mb-1">
+            Stock without sizes{category ? '' : ' (optional)'}
+          </label>
+          <input
+            type="number"
+            min="0"
+            value={noSizeStock}
+            onChange={(e) => setNoSizeStock(e.target.value)}
+            placeholder="e.g. 10"
+            disabled={hasAnySizeStock}
+            className="w-full px-3 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none disabled:opacity-50"
+          />
+          <p className="text-xs text-brand-ink/40 mt-1">
+            {hasAnySizeStock
+              ? 'Disabled — stock is tracked per size because you entered size stock.'
+              : 'Used for every product in this batch when no sizes are entered.'}
+          </p>
+        </div>
 
         <div>
           <label className="block text-sm font-medium mb-2">

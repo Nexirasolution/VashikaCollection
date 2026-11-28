@@ -4,6 +4,7 @@ import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Review from '@/models/Review';
 import { requireAdmin } from '@/lib/apiAuth';
+import { normalizeVariants } from '@/lib/normalizeVariants';
 
 function getFilter(id) {
   return mongoose.isValidObjectId(id) ? { _id: id } : { slug: id };
@@ -49,15 +50,23 @@ export const PUT = requireAdmin(async (req, { params }) => {
   // Any sku value the client sends is ignored.
   delete body.sku;
 
+  // Sizes are optional on a variant: blank size rows are dropped, and a
+  // variant with no sizes keeps its own plain `stock` (per-size stock is
+  // used otherwise, and variant-level stock is zeroed to avoid double counting).
+  if (Array.isArray(body.variants)) {
+    body.variants = normalizeVariants(body.variants);
+  }
+
   if (body.variants?.length) {
     body.basePrice = Math.min(...body.variants.map((v) => v.price));
   }
 
-  // body already carries sizeChart / isReadyToShip / sleeveOptions /
+  // body already carries sizeChart / videos / isReadyToShip / sleeveOptions /
   // zipOptions / pantOptions / shawlOptions when the admin form sends them
   // — findOneAndUpdate persists whatever fields are present on body, so no
   // extra handling is required here as long as the Product schema
-  // (models/Product.js) actually defines these paths.
+  // (models/Product.js) actually defines these paths (including the new
+  // variant-level `stock`).
   const product = await Product.findOneAndUpdate(getFilter(params.id), body, { new: true });
   if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
 

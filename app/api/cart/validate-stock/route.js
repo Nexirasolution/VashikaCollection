@@ -9,6 +9,9 @@ import Product from '@/models/Product';
 // stale cart state) and reports any lines that are out of stock,
 // insufficient in quantity, or no longer available at all — including
 // their chosen pant/shawl add-on stock.
+//
+// Size is optional: when no size is chosen, the variant's total stock
+// (sum of all its sizes) is used instead of a per-size lookup.
 export async function POST(req) {
   await dbConnect();
   const body = await req.json().catch(() => ({}));
@@ -52,8 +55,16 @@ export async function POST(req) {
       continue;
     }
 
-    const sizeEntry = variant.sizes.find((s) => s.size === item.size);
-    const sizeStock = sizeEntry?.stock || 0;
+    const sizes = variant.sizes || [];
+    let sizeStock;
+    if (item.size) {
+      // Size chosen: check that specific size
+      const sizeEntry = sizes.find((s) => s.size === item.size);
+      sizeStock = sizeEntry?.stock || 0;
+    } else {
+      // No size chosen: total stock across all sizes of this variant
+      sizeStock = sizes.reduce((sum, s) => sum + (s.stock || 0), 0);
+    }
 
     const caps = [sizeStock];
     let addonUnavailable = false;
