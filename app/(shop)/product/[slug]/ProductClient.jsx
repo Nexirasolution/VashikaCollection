@@ -55,6 +55,9 @@ export default function ProductClient({ product, related }) {
 
   const sizeChartImages = product.sizeChart?.length ? product.sizeChart : product.category?.sizeChart || [];
 
+  // Size is required only when the selected variant actually has sizes.
+  const hasSizes = (activeVariant?.sizes?.length || 0) > 0;
+
   const selectedSizeStock = getSizeStock(activeVariant, activeSize);
   const sizeOutOfStock = !!activeSize && selectedSizeStock <= 0;
 
@@ -100,7 +103,6 @@ export default function ProductClient({ product, related }) {
 
   function handleSizeChange(size) {
     setActiveSize(size);
-    // Size is optional: clearing it resets nothing but the quantity cap.
     if (!size) return;
     const stock = stockFor(size, activePantId, activeShawlId);
     setQty((q) => (stock > 0 && stock !== Infinity ? Math.min(q, stock) : 1));
@@ -139,14 +141,15 @@ export default function ProductClient({ product, related }) {
         : null,
       price: unitPrice,
       qty,
-      // No size chosen means no size-specific cap, so don't let a 0 block the cart.
+      // Products without sizes have no size-specific cap, so don't let a 0 block the cart.
       stock: activeSize ? cap : Infinity,
     };
   }
 
   // Shared by Add to Cart and Buy Now
   function validate() {
-    // Size is optional now; stock checks only apply when a size is chosen.
+    // Size is required only for products that have sizes.
+    if (hasSizes && !activeSize) return toast.error('Please select a size'), false;
     if (product.sleeveOptions?.length && !activeSleeve) return toast.error('Please select a sleeve type'), false;
     if (product.zipOptions?.length && !activeZip) return toast.error('Please select a zip type'), false;
     if (activeSize && cap <= 0) return toast.error('This option is currently unavailable'), false;

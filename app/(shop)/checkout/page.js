@@ -354,7 +354,7 @@ export default function CheckoutPage() {
 
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
             {items.map((i, idx) => {
-              // Size (and other options) are optional, so skip empty ones and the empty "()".
+              // Products without sizes have no size, so skip empty options and the empty "()".
               const opts = [i.color, i.size, i.sleeveType, i.zipType].filter(Boolean).join('/');
               return (
                 <div key={idx} className="flex justify-between text-sm py-1 gap-2" style={{ color: INK_SOFT }}>

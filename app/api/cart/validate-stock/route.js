@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dbConnect } from '@/lib/mongodb';
 import Product from '@/models/Product';
+import { getVariantTotalStock } from '@/lib/stock';
 
 // POST /api/cart/validate-stock
 // body: { items: [{ productId, variantId, size, qty, name, pantOption, shawlOption }] }
@@ -10,8 +11,8 @@ import Product from '@/models/Product';
 // insufficient in quantity, or no longer available at all — including
 // their chosen pant/shawl add-on stock.
 //
-// Size is optional: when no size is chosen, the variant's total stock
-// (sum of all its sizes) is used instead of a per-size lookup.
+// Size is required when the variant has sizes. A variant with no sizes
+// uses its variant-level stock instead of a per-size lookup.
 export async function POST(req) {
   await dbConnect();
   const body = await req.json().catch(() => ({}));
@@ -57,13 +58,13 @@ export async function POST(req) {
 
     const sizes = variant.sizes || [];
     let sizeStock;
-    if (item.size) {
-      // Size chosen: check that specific size
-      const sizeEntry = sizes.find((s) => s.size === item.size);
+    if (sizes.length > 0) {
+      // Variant has sizes: a size must be chosen and that size's stock is checked
+      const sizeEntry = item.size ? sizes.find((s) => s.size === item.size) : null;
       sizeStock = sizeEntry?.stock || 0;
     } else {
-      // No size chosen: total stock across all sizes of this variant
-      sizeStock = sizes.reduce((sum, s) => sum + (s.stock || 0), 0);
+      // Variant has no sizes: use its variant-level stock
+      sizeStock = getVariantTotalStock(variant);
     }
 
     const caps = [sizeStock];

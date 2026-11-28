@@ -46,7 +46,7 @@ export default function CartPage() {
       <div className="space-y-0">
         {items.map((item, idx) => {
           const key = cartKey(item);
-          // Size is optional, so only show the parts that were actually chosen.
+          // Products without sizes have none, so only show the parts that exist.
           const details = [
             item.color && `Color: ${item.color}`,
             item.size && `Size: ${item.size}`,
