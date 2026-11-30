@@ -27,6 +27,9 @@ const GOLD_DEEP = '#8C6A12';
 const GOLD_BRIGHT = '#E0BC5F';
 const GOLD_LIGHT = '#FBF6E9';
 
+// Time each gallery image stays on screen before auto-advancing (ms).
+const AUTOPLAY_MS = 3500;
+
 export default function ProductClient({ product, related }) {
   const router = useRouter();
   const { addItem } = useCart();
@@ -45,9 +48,22 @@ export default function ProductClient({ product, related }) {
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [sizeChartIndex, setSizeChartIndex] = useState(0);
 
+  const [paused, setPaused] = useState(false);
+
   useEffect(() => setMounted(true), []);
 
   const images = activeVariant?.images || [];
+
+  // Auto-advance the gallery. The timer restarts whenever the image changes
+  // (including manual taps/clicks), and pauses while hovering or touching.
+  useEffect(() => {
+    if (images.length < 2 || paused || sizeChartOpen) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setTimeout(() => {
+      setActiveImage((i) => (i === images.length - 1 ? 0 : i + 1));
+    }, AUTOPLAY_MS);
+    return () => clearTimeout(id);
+  }, [activeImage, images.length, paused, sizeChartOpen]);
   const discount =
     activeVariant?.compareAtPrice > activeVariant?.price
       ? Math.round(((activeVariant.compareAtPrice - activeVariant.price) / activeVariant.compareAtPrice) * 100)
@@ -178,8 +194,12 @@ export default function ProductClient({ product, related }) {
           {/* ── Gallery ── */}
           <div className="sm:sticky sm:top-10 sm:self-start">
             <div
-              className="relative w-full h-[38vh] sm:h-auto sm:aspect-[4/5] overflow-hidden"
+              className="relative w-full h-[55vh] sm:h-auto sm:aspect-[4/5] overflow-hidden"
               style={{ background: GOLD_LIGHT, borderRadius: '4px' }}
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onTouchStart={() => setPaused(true)}
+              onTouchEnd={() => setPaused(false)}
             >
               {images[activeImage] && (
                 <Image
@@ -189,7 +209,7 @@ export default function ProductClient({ product, related }) {
                   fill
                   sizes="(max-width:640px) 100vw, 480px"
                   quality={75}
-                  className="object-cover"
+                  className="object-contain"
                   priority={activeImage === 0} // only the first image is the LCP
                   fetchPriority={activeImage === 0 ? 'high' : 'auto'}
                 />
@@ -237,11 +257,12 @@ export default function ProductClient({ product, related }) {
                     style={{
                       opacity: i === activeImage ? 1 : 0.45,
                       borderRadius: '3px',
+                      background: GOLD_LIGHT,
                       boxShadow: i === activeImage ? `inset 0 -2px 0 ${GOLD}` : 'none',
                     }}
                     aria-label={`Show image ${i + 1}`}
                   >
-                    <Image src={img} alt="" fill sizes="48px" quality={40} className="object-cover" />
+                    <Image src={img} alt="" fill sizes="48px" quality={40} className="object-contain" />
                   </button>
                 ))}
               </div>
