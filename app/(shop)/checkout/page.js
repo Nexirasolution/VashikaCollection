@@ -169,6 +169,8 @@ export default function CheckoutPage() {
       size: i.size || '',
       sleeveType: i.sleeveType || '',
       zipType: i.zipType || '',
+      pantOption: i.pantOption,
+      shawlOption: i.shawlOption,
       qty: i.qty,
       isCombo: i.isCombo || false,
       comboId: i.comboId

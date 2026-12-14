@@ -9,23 +9,14 @@ import { requireAdmin } from '@/lib/apiAuth';
 // body: {
 //   category, skuPrefix, description, fabric,
 //   price, compareAtPrice,
-//   sizes: [{ size, stock }]   // OPTIONAL
-//   stock: number              // used ONLY when `sizes` is empty (no-size products)
-//   images: [url, url, ...], tags,
-//   isReadyToShip, sizeChart: [url, url, ...],
-//   sleeveOptions: [ 'Full Sleeve' | 'Half Sleeve' | 'Elbow Sleeve' | 'Sleeveless', ... ],
-//   zipOptions: [ 'With Zip' | 'Without Zip', ... ]
+//   sizes: [{ size, stock, price }] // OPTIONAL; price 0/blank = use `price`
+//   stock: number                   // used ONLY when `sizes` is empty
+//   images: [url, ...], tags, isReadyToShip, sizeChart: [url, ...],
+//   sleeveOptions: [...], zipOptions: [...]
 // }
-// Creates ONE product per image.
-// - Title = auto-derived from the CATEGORY name + zero-padded number,
-//   e.g. category "Silk Sarees" -> SILKSAREES001, SILKSAREES002...
-// - SKU = admin-typed short code + zero-padded number, e.g. "MT" -> MT001, MT002...
-// - Sizes are optional. If at least one size is sent, stock is tracked per size.
-//   If none are sent, `stock` is stored on the variant itself.
-// - isReadyToShip / sizeChart / sleeveOptions / zipOptions, if provided, are
-//   applied identically to every product created in this batch.
-//   Pant/Shawl add-on options aren't set here (they're per-product) — set
-//   them afterward on each product's own edit page.
+// Creates ONE product per image. Title comes from the category name + number,
+// SKU from the admin-typed code + number. Pant/Shawl add-ons are set later on
+// each product's edit page.
 export const POST = requireAdmin(async (req) => {
   try {
     await dbConnect();
@@ -64,7 +55,11 @@ export const POST = requireAdmin(async (req) => {
     // Sizes are OPTIONAL. Keep only rows that actually have a size name.
     const sizeEntries = (Array.isArray(sizes) ? sizes : [])
       .filter((s) => s?.size && String(s.size).trim())
-      .map((s) => ({ size: String(s.size).trim(), stock: Number(s.stock) || 0 }));
+      .map((s) => ({
+        size: String(s.size).trim(),
+        stock: Number(s.stock) || 0,
+        price: Math.max(0, Number(s.price) || 0), // 0 = use variant price
+      }));
 
     // With no sizes, a plain stock number is required instead.
     let variantStock = 0;
@@ -79,8 +74,12 @@ export const POST = requireAdmin(async (req) => {
       variantStock = parsed;
     }
 
-    // Accept either an array of image URLs (current format) or a single
-    // legacy string, so older clients can't accidentally wipe the field.
+    // Listing/sorting price: the cheapest price a customer can actually pay.
+    const basePrice = sizeEntries.length
+      ? Math.min(...sizeEntries.map((s) => s.price || Number(price)))
+      : Number(price);
+
+    // Accept either an array of image URLs or a single legacy string.
     const sizeChartImages = Array.isArray(sizeChart)
       ? sizeChart.filter(Boolean)
       : (sizeChart ? [sizeChart] : []);
@@ -98,7 +97,7 @@ export const POST = requireAdmin(async (req) => {
     const cat = await Category.findById(category);
     if (!cat) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
 
-    // --- Title code: auto-derived from the category name ---
+    // Title code: derived from the category name
     const titleCode = (cat.name || 'PRODUCT')
       .trim()
       .toUpperCase()
@@ -110,7 +109,7 @@ export const POST = requireAdmin(async (req) => {
       );
     }
 
-    // --- SKU code: admin-typed short code, e.g. "MT" ---
+    // SKU code: admin-typed short code, e.g. "MT"
     const skuCode = skuPrefix.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!skuCode) {
       return NextResponse.json({ error: 'SKU code must contain letters/numbers' }, { status: 400 });
@@ -146,11 +145,11 @@ export const POST = requireAdmin(async (req) => {
 
     for (let i = 0; i < images.length; i++) {
       const titleNum = maxTitleNum + i + 1;
-      const name = `${titleCode}${String(titleNum).padStart(3, '0')}`; // e.g. SILKSAREES001
+      const name = `${titleCode}${String(titleNum).padStart(3, '0')}`;
       const slug = slugify(name, { lower: true });
 
       const skuNum = maxSkuNum + i + 1;
-      const sku = `${skuCode}${String(skuNum).padStart(3, '0')}`; // e.g. MT001
+      const sku = `${skuCode}${String(skuNum).padStart(3, '0')}`;
 
       try {
         const slugTaken = await Product.findOne({ slug });
@@ -184,7 +183,7 @@ export const POST = requireAdmin(async (req) => {
           fabric,
           tags,
           variants: [variant],
-          basePrice: Number(price),
+          basePrice,
           isReadyToShip: !!isReadyToShip,
           sizeChart: sizeChartImages,
           sleeveOptions: sleeveOptionsClean,

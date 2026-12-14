@@ -360,7 +360,7 @@ export default function ProductForm({ initial, productId }) {
   function addSize(vIdx) {
     setForm((f) => {
       const variants = [...f.variants];
-      variants[vIdx] = { ...variants[vIdx], sizes: [...(variants[vIdx].sizes || []), { size: '', stock: 0, sku: '' }] };
+      variants[vIdx] = { ...variants[vIdx], sizes: [...(variants[vIdx].sizes || []), { size: '', stock: 0, price: '', sku: '' }] };
       return { ...f, variants };
     });
   }
@@ -487,7 +487,7 @@ export default function ProductForm({ initial, productId }) {
         // uses its own plain `stock`; otherwise stock is tracked per size.
         const cleanSizes = (v.sizes || [])
           .filter((s) => s.size && String(s.size).trim())
-          .map((s) => ({ ...s, size: String(s.size).trim(), stock: Number(s.stock) || 0 }));
+          .map((s) => ({ ...s, size: String(s.size).trim(), stock: Number(s.stock) || 0, price: Number(s.price) || 0 }));
         return {
           ...v,
           price: Number(v.price),
@@ -853,7 +853,7 @@ export default function ProductForm({ initial, productId }) {
               )}
 
               {(v.sizes || []).map((s, sIdx) => (
-                <div key={sIdx} className="flex gap-2 mb-2 items-center">
+                <div key={sIdx} className="flex flex-wrap gap-2 mb-2 items-center">
                   <input
                     placeholder="Size (e.g. M, 38, Free Size)"
                     style={{ ...inputStyle, width: '140px', marginTop: 0 }}
@@ -870,6 +870,14 @@ export default function ProductForm({ initial, productId }) {
                     onChange={(e) => updateSize(vIdx, sIdx, 'stock', e.target.value)}
                     onFocus={(e) => (e.target.style.borderColor = PEACH)}
                     onBlur={(e) => (e.target.style.borderColor = LINE)}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Price ₹ (optional)"
+                    style={{ ...inputStyle, width: '150px', marginTop: 0 }}
+                    value={s.price || ''}
+                    onChange={(e) => updateSize(vIdx, sIdx, 'price', e.target.value)}
                   />
                   <input
                     placeholder="SKU (optional)"

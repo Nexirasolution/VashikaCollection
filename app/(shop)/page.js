@@ -25,7 +25,7 @@ const GOLD_WASH = '#F6EFD9';
 const HAIRLINE = '#E8E8E8';
 const FONT_SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 
-const FEATURED_LIMIT = 6;
+const FEATURED_LIMIT = 15;
 
 // Adjust these to the fields ProductCard really uses.
 // Skipping large fields (description, etc.) shrinks the HTML payload.
@@ -56,7 +56,7 @@ async function getData() {
       .lean(),
     Category.find({ isActive: true, parent: null })
       .select('name slug image')
-      .limit(10)
+      .limit(30)
       .lean(),
   ]);
 

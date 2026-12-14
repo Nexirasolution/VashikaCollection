@@ -42,8 +42,7 @@ function brandToast(message, opts = {}) {
 }
 
 // A cart/order line is unique per product+variant+size AND per sleeve/zip/
-// pant/shawl selection now — e.g. the same size in "Full Sleeve" and "Half
-// Sleeve", or with vs without a pant add-on, are separate lines, not merged.
+// pant/shawl selection, so each size keeps its own line and its own price.
 function sameLine(a, b) {
   return (
     a.productId === b.productId &&
@@ -96,7 +95,8 @@ export function CartProvider({ children }) {
         if (finalQty < desiredQty) clamped = true;
 
         const copy = [...prev];
-        copy[idx] = { ...copy[idx], qty: finalQty, stock: stockLimit };
+        // Take the latest price in case the admin changed it.
+        copy[idx] = { ...copy[idx], price: item.price, qty: finalQty, stock: stockLimit };
         return copy;
       }
 
@@ -155,7 +155,7 @@ export function CartProvider({ children }) {
           const desiredQty = currentQty + item.qty;
           const finalQty = Math.min(desiredQty, stockLimit);
           if (finalQty < desiredQty) clampedCount++;
-          next[idx] = { ...next[idx], qty: finalQty, stock: stockLimit };
+          next[idx] = { ...next[idx], price: item.price, qty: finalQty, stock: stockLimit };
           addedCount++;
           continue;
         }

@@ -16,6 +16,8 @@ export default function BulkAddProductsPage() {
   const [fabric, setFabric] = useState('');
   const [price, setPrice] = useState('');
   const [compareAtPrice, setCompareAtPrice] = useState('');
+  const [priceBySize, setPriceBySize] = useState({});
+  const [manualSizePrice, setManualSizePrice] = useState('');
   const [stockBySize, setStockBySize] = useState({}); // { S: 10, M: 10, ... }
 
   // Sizes are optional. If no size stock is entered, this plain stock number
@@ -65,6 +67,8 @@ export default function BulkAddProductsPage() {
     setManualSizes([]);
     setManualSizeName('');
     setManualSizeStock('');
+    setPriceBySize({});
+    setManualSizePrice('');
   }, [category, categories]);
 
   function toggleSleeveOption(opt) {
@@ -91,7 +95,8 @@ export default function BulkAddProductsPage() {
     const name = manualSizeName.trim().toUpperCase();
     if (!name) return toast.error('Enter a size name (e.g. S, M, Free Size)');
     if (manualSizes.some((s) => s.size === name)) return toast.error('That size is already added');
-    setManualSizes((prev) => [...prev, { size: name, stock: manualSizeStock || '0' }]);
+    setManualSizes((prev) => [...prev, { size: name, stock: manualSizeStock || '0', price: manualSizePrice }]);
+    setManualSizePrice('');
     setManualSizeName('');
     setManualSizeStock('');
   }
@@ -143,12 +148,15 @@ export default function BulkAddProductsPage() {
     if (!price || Number(price) <= 0) return toast.error('Enter a valid price');
     if (files.length === 0) return toast.error('Add at least one image');
 
+    const noStock = Object.keys(priceBySize).find((s) => priceBySize[s] && (stockBySize[s] ?? '') === '');
+    if (noStock) return toast.error(`Enter stock for size ${noStock}`);
+
     // Combine predefined-size stock and manually-added sizes
     const fromPredefined = Object.entries(stockBySize)
       .filter(([, stock]) => stock !== '')
-      .map(([size, stock]) => ({ size, stock: Number(stock) }));
+      .map(([size, stock]) => ({ size, stock: Number(stock), price: Number(priceBySize[size]) || 0 }));
 
-    const fromManual = manualSizes.map((s) => ({ size: s.size, stock: Number(s.stock) || 0 }));
+    const fromManual = manualSizes.map((s) => ({ size: s.size, stock: Number(s.stock) || 0, price: Number(s.price) || 0 }));
 
     const sizes = [...fromPredefined, ...fromManual];
 
@@ -404,6 +412,14 @@ export default function BulkAddProductsPage() {
                     placeholder="0"
                     className="w-20 px-2 py-1.5 text-sm rounded-lg border border-brand-ink/10 outline-none"
                   />
+                  <input
+                    type="number"
+                    min="0"
+                    value={priceBySize[size] ?? ''}
+                    onChange={(e) => setPriceBySize((prev) => ({ ...prev, [size]: e.target.value }))}
+                    placeholder="Price ₹"
+                    className="w-24 px-2 py-1.5 text-sm rounded-lg border border-brand-ink/10 outline-none"
+                  />
                 </div>
               ))}
             </div>
@@ -440,6 +456,17 @@ export default function BulkAddProductsPage() {
                   className="w-24 px-2 py-1.5 text-sm rounded-lg border border-brand-ink/10 outline-none"
                 />
               </div>
+              <div>
+                <label className="block text-xs text-brand-ink/50 mb-1">Price (optional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={manualSizePrice}
+                  onChange={(e) => setManualSizePrice(e.target.value)}
+                  placeholder="₹"
+                  className="w-24 px-2 py-1.5 text-sm rounded-lg border border-brand-ink/10 outline-none"
+                />
+              </div>
               <button
                 type="button"
                 onClick={addManualSize}
@@ -456,7 +483,7 @@ export default function BulkAddProductsPage() {
                     key={s.size}
                     className="flex items-center gap-1 text-xs bg-white border border-brand-ink/10 rounded-full px-2 py-1"
                   >
-                    {s.size}: {s.stock}
+                    {s.size}: {s.stock}{s.price ? ` · ₹${s.price}` : ''}
                     <button type="button" onClick={() => removeManualSize(s.size)}>
                       <X size={12} />
                     </button>

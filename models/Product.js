@@ -14,6 +14,7 @@ const VariantSchema = new mongoose.Schema(
       {
         size: { type: String, required: true },
         stock: { type: Number, default: 0 },
+        price: { type: Number, default: 0 }, // 0 = use variant price
         sku: { type: String }
       }
     ],
