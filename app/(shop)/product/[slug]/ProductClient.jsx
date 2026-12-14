@@ -8,6 +8,7 @@ import { Fraunces, Inter } from 'next/font/google';
 import { ShoppingBag, Zap, Heart, Share2, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
 import { getSizeStock, getCombinedStock } from '@/lib/stock';
+import { getSizePrice } from '@/lib/pricing';
 import { useCart } from '@/components/CartContext';
 import ColorSizeSelector from '@/components/ColorSizeSelector';
 import ProductCard from '@/components/ProductCard';
@@ -47,7 +48,6 @@ export default function ProductClient({ product, related }) {
   const [mounted, setMounted] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const [sizeChartIndex, setSizeChartIndex] = useState(0);
-
   const [paused, setPaused] = useState(false);
 
   useEffect(() => setMounted(true), []);
@@ -64,10 +64,6 @@ export default function ProductClient({ product, related }) {
     }, AUTOPLAY_MS);
     return () => clearTimeout(id);
   }, [activeImage, images.length, paused, sizeChartOpen]);
-  const discount =
-    activeVariant?.compareAtPrice > activeVariant?.price
-      ? Math.round(((activeVariant.compareAtPrice - activeVariant.price) / activeVariant.compareAtPrice) * 100)
-      : 0;
 
   const sizeChartImages = product.sizeChart?.length ? product.sizeChart : product.category?.sizeChart || [];
 
@@ -80,9 +76,13 @@ export default function ProductClient({ product, related }) {
   const selectedPant = product.pantOptions?.find((p) => p._id === activePantId) || null;
   const selectedShawl = product.shawlOptions?.find((s) => s._id === activeShawlId) || null;
   const addonTotal = (selectedPant?.price || 0) + (selectedShawl?.price || 0);
-  const unitPrice = (activeVariant?.price || 0) + addonTotal;
-  const unitCompareAtPrice =
-    activeVariant?.compareAtPrice > activeVariant?.price ? activeVariant.compareAtPrice + addonTotal : 0;
+
+  // The selected size's own price, or the variant price if it has none.
+  const sizePrice = getSizePrice(activeVariant, activeSize);
+  const compareAt = activeVariant?.compareAtPrice > sizePrice ? activeVariant.compareAtPrice : 0;
+  const discount = compareAt ? Math.round(((compareAt - sizePrice) / compareAt) * 100) : 0;
+  const unitPrice = sizePrice + addonTotal;
+  const unitCompareAtPrice = compareAt ? compareAt + addonTotal : 0;
 
   const stockFor = (size, pantId, shawlId) =>
     getCombinedStock(activeVariant, size, {
@@ -164,7 +164,6 @@ export default function ProductClient({ product, related }) {
 
   // Shared by Add to Cart and Buy Now
   function validate() {
-    // Size is required only for products that have sizes.
     if (hasSizes && !activeSize) return toast.error('Please select a size'), false;
     if (product.sleeveOptions?.length && !activeSleeve) return toast.error('Please select a sleeve type'), false;
     if (product.zipOptions?.length && !activeZip) return toast.error('Please select a zip type'), false;
@@ -210,18 +209,14 @@ export default function ProductClient({ product, related }) {
                   sizes="(max-width:640px) 100vw, 480px"
                   quality={75}
                   className="object-contain"
-                  priority={activeImage === 0} // only the first image is the LCP
+                  priority={activeImage === 0}
                   fetchPriority={activeImage === 0 ? 'high' : 'auto'}
                 />
               )}
 
               {/* Warm the next image so tapping the arrow feels instant */}
               {images.length > 1 && images[(activeImage + 1) % images.length] && (
-                <link
-                  rel="prefetch"
-                  as="image"
-                  href={images[(activeImage + 1) % images.length]}
-                />
+                <link rel="prefetch" as="image" href={images[(activeImage + 1) % images.length]} />
               )}
 
               {images.length > 1 && (

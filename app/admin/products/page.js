@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2, Search, X, UploadCloud } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, X, UploadCloud, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatINR } from '@/lib/utils';
+
+const PAGE_SIZE = 20;
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
@@ -14,10 +16,11 @@ export default function AdminProductsPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest'); // newest | category | name | priceLow | priceHigh
+  const [page, setPage] = useState(1);
 
   async function load() {
     setLoading(true);
-    const res = await fetch('/api/products?limit=100');
+    const res = await fetch('/api/products?limit=1000');
     const data = await res.json();
     setProducts(data.products || []);
     setLoading(false);
@@ -27,6 +30,11 @@ export default function AdminProductsPage() {
     load();
     fetch('/api/categories').then((r) => r.json()).then((d) => setCategories(d.categories || []));
   }, []);
+
+  // Go back to page 1 whenever the search, filter or sort changes
+  useEffect(() => {
+    setPage(1);
+  }, [search, categoryFilter, sortBy]);
 
   async function remove(id) {
     if (!confirm('Delete this product?')) return;
@@ -74,6 +82,19 @@ export default function AdminProductsPage() {
 
     return list;
   }, [products, search, categoryFilter, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  // Clamp so deleting the last item on the last page doesn't leave it empty
+  const currentPage = Math.min(page, totalPages);
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+  // First page, last page, and the pages next to the current one
+  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
+    (n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 1
+  );
+
+  const pageButton = 'min-w-[34px] h-[34px] px-2 flex items-center justify-center rounded-lg border text-sm disabled:opacity-40';
 
   return (
     <div>
@@ -133,50 +154,95 @@ export default function AdminProductsPage() {
       {loading ? (
         <p className="text-brand-ink/50">Loading...</p>
       ) : (
-        <div className="card-soft overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left border-b border-brand-ink/10 text-brand-ink/50">
-                <th className="p-3">Product</th>
-                <th className="p-3">SKU</th>
-                <th className="p-3">Category</th>
-                <th className="p-3">Price</th>
-                <th className="p-3">Variants</th>
-                <th className="p-3">Status</th>
-                <th className="p-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => (
-                <tr key={p._id} className="border-b border-brand-ink/5">
-                  <td className="p-3 font-medium">{p.name}</td>
-                  <td className="p-3 text-brand-ink/60">
-                    {p.sku || <span className="text-brand-ink/30">—</span>}
-                  </td>
-                  <td className="p-3 text-brand-ink/60">{p.category?.name}</td>
-                  <td className="p-3">{formatINR(p.basePrice)}</td>
-                  <td className="p-3">{p.variants?.length}</td>
-                  <td className="p-3">
-                    <span className={`px-2 py-1 rounded-full text-xs ${p.isActive ? 'bg-brand-green/15 text-brand-deepgreen' : 'bg-brand-ink/10 text-brand-ink/50'}`}>
-                      {p.isActive ? 'Active' : 'Hidden'}
-                    </span>
-                  </td>
-                  <td className="p-3 flex gap-2 justify-end">
-                    <Link href={`/admin/products/${p._id}/edit`} className="p-1.5 text-brand-magenta"><Pencil size={16} /></Link>
-                    <button onClick={() => remove(p._id)} className="p-1.5 text-brand-magenta"><Trash2 size={16} /></button>
-                  </td>
+        <>
+          <div className="card-soft overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left border-b border-brand-ink/10 text-brand-ink/50">
+                  <th className="p-3">Product</th>
+                  <th className="p-3">SKU</th>
+                  <th className="p-3">Category</th>
+                  <th className="p-3">Price</th>
+                  <th className="p-3">Variants</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <p className="text-center text-brand-ink/40 py-10">
-              {products.length === 0
-                ? 'No products yet. Add your first product!'
-                : 'No products match your filters.'}
-            </p>
+              </thead>
+              <tbody>
+                {pageItems.map((p) => (
+                  <tr key={p._id} className="border-b border-brand-ink/5">
+                    <td className="p-3 font-medium">{p.name}</td>
+                    <td className="p-3 text-brand-ink/60">
+                      {p.sku || <span className="text-brand-ink/30">—</span>}
+                    </td>
+                    <td className="p-3 text-brand-ink/60">{p.category?.name}</td>
+                    <td className="p-3">{formatINR(p.basePrice)}</td>
+                    <td className="p-3">{p.variants?.length}</td>
+                    <td className="p-3">
+                      <span className={`px-2 py-1 rounded-full text-xs ${p.isActive ? 'bg-brand-green/15 text-brand-deepgreen' : 'bg-brand-ink/10 text-brand-ink/50'}`}>
+                        {p.isActive ? 'Active' : 'Hidden'}
+                      </span>
+                    </td>
+                    <td className="p-3 flex gap-2 justify-end">
+                      <Link href={`/admin/products/${p._id}/edit`} className="p-1.5 text-brand-magenta"><Pencil size={16} /></Link>
+                      <button onClick={() => remove(p._id)} className="p-1.5 text-brand-magenta"><Trash2 size={16} /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {filtered.length === 0 && (
+              <p className="text-center text-brand-ink/40 py-10">
+                {products.length === 0
+                  ? 'No products yet. Add your first product!'
+                  : 'No products match your filters.'}
+              </p>
+            )}
+          </div>
+
+          {filtered.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+              <p className="text-sm text-brand-ink/50">
+                Showing {start + 1}–{start + pageItems.length} of {filtered.length}
+              </p>
+
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setPage(currentPage - 1)}
+                    disabled={currentPage === 1}
+                    className={`${pageButton} border-brand-ink/10`}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  {pageNumbers.map((n, i) => (
+                    <span key={n} className="flex items-center gap-1">
+                      {i > 0 && n - pageNumbers[i - 1] > 1 && <span className="px-1 text-brand-ink/40">…</span>}
+                      <button
+                        onClick={() => setPage(n)}
+                        className={`${pageButton} ${n === currentPage ? 'border-brand-magenta text-brand-magenta font-semibold' : 'border-brand-ink/10'}`}
+                        aria-current={n === currentPage ? 'page' : undefined}
+                      >
+                        {n}
+                      </button>
+                    </span>
+                  ))}
+
+                  <button
+                    onClick={() => setPage(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                    className={`${pageButton} border-brand-ink/10`}
+                    aria-label="Next page"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );
