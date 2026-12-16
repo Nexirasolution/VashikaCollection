@@ -3,6 +3,7 @@ import { dbConnect } from '@/lib/mongodb';
 import { getRazorpay } from '@/lib/razorpay';
 import PendingOrder from '@/models/PendingOrder';
 import { buildOrderItemsAndTotals, OrderError } from '@/lib/orderCalc';
+import { INDIAN_STATES } from '@/lib/states';
 
 // POST { items, customer, shippingAddress, couponCode, expectedTotal }
 // Recomputes pricing server-side (never trusts a client-sent amount),
@@ -23,7 +24,11 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Name and phone are required' }, { status: 400 });
     }
 
-    const { subtotal, discount, shippingFee, total } = await buildOrderItemsAndTotals(items, couponCode);
+    if (!INDIAN_STATES.includes(shippingAddress?.state)) {
+      return NextResponse.json({ error: 'Please select your state' }, { status: 400 });
+    }
+
+    const { subtotal, discount, shippingFee, total } = await buildOrderItemsAndTotals(items, couponCode, shippingAddress.state);
 
     if (process.env.NODE_ENV !== 'production') {
       console.log('CREATE-ORDER DEBUG', {

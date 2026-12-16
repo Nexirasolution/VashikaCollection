@@ -14,6 +14,7 @@ export default function BulkAddProductsPage() {
   const [skuPrefix, setSkuPrefix] = useState(''); // short code used to build SKUs, e.g. "MT" -> MT001
   const [description, setDescription] = useState('');
   const [fabric, setFabric] = useState('');
+  const [weight, setWeight] = useState('');
   const [price, setPrice] = useState('');
   const [compareAtPrice, setCompareAtPrice] = useState('');
   const [priceBySize, setPriceBySize] = useState({});
@@ -146,6 +147,7 @@ export default function BulkAddProductsPage() {
     if (!category) return toast.error('Select a category');
     if (!skuPrefix.trim()) return toast.error('Enter a SKU code (e.g. MT)');
     if (!price || Number(price) <= 0) return toast.error('Enter a valid price');
+    if (!(Number(weight) > 0)) return toast.error('Enter the weight per piece in grams');
     if (files.length === 0) return toast.error('Add at least one image');
 
     const noStock = Object.keys(priceBySize).find((s) => priceBySize[s] && (stockBySize[s] ?? '') === '');
@@ -183,6 +185,7 @@ export default function BulkAddProductsPage() {
           skuPrefix,
           description,
           fabric,
+          weight: Number(weight),
           price: Number(price),
           compareAtPrice: Number(compareAtPrice) || 0,
           sizes,
@@ -306,6 +309,12 @@ export default function BulkAddProductsPage() {
             onChange={(e) => setFabric(e.target.value)}
             className="w-full px-3 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none"
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">Weight per piece (grams)</label>
+          <input type="number" min="1" required value={weight} onChange={(e) => setWeight(e.target.value)}
+            className="w-full px-3 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none" />
         </div>
 
         {/* Sleeve Type / Zip Type — product-level, multi-select. */}

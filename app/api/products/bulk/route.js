@@ -37,6 +37,7 @@ export const POST = requireAdmin(async (req) => {
       sizeChart = [],
       sleeveOptions = [],
       zipOptions = [],
+      weight,
     } = body;
 
     if (!category) {
@@ -50,6 +51,10 @@ export const POST = requireAdmin(async (req) => {
     }
     if (!price || Number(price) <= 0) {
       return NextResponse.json({ error: 'Price is required' }, { status: 400 });
+    }
+
+    if (!(Number(weight) > 0)) {
+      return NextResponse.json({ error: 'Weight per piece is required' }, { status: 400 });
     }
 
     // Sizes are OPTIONAL. Keep only rows that actually have a size name.
@@ -188,6 +193,7 @@ export const POST = requireAdmin(async (req) => {
           sizeChart: sizeChartImages,
           sleeveOptions: sleeveOptionsClean,
           zipOptions: zipOptionsClean,
+          weight: Number(weight),
         });
 
         created.push({ id: product._id, name: product.name, sku: product.sku });

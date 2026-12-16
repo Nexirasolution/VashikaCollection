@@ -25,6 +25,7 @@ const SettingsSchema = new mongoose.Schema(
 
     // Order subtotal (₹) at or above which shipping is free.
     // 0 means "free shipping disabled".
+    stateRates: [{ _id: false, state: String, pricePerKg: Number }],
     freeShippingAbove: { type: Number, default: 0 },
 
     seoTitle: { type: String },

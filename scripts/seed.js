@@ -67,7 +67,8 @@ async function main() {
       email: 'Vashikacollection25@gmail.com',
       address: '154/16A, Subburaja Madatheru, Near Aditya Supermarket, Rajapalayam - 626117, Virudhunagar District',
       shippingFee: 49,
-      freeShippingAbove: 999,
+      stateRates: [{ _id: false, state: String, pricePerKg: Number }],
+    freeShippingAbove: 999,
       seoTitle: 'Vashika Collection',
       seoDescription: 'Shop trendy women kurtis from Vashika Collection, Rajapalayam.'
     });

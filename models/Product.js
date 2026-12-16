@@ -71,6 +71,7 @@ const ProductSchema = new mongoose.Schema(
     // below the product title.
     isReadyToShip: { type: Boolean, default: false },
 
+    weight: { type: Number, default: 0, min: 0 }, // grams per piece
     basePrice: { type: Number, required: true }, // used for listing/sorting
     rating: { type: Number, default: 0 },
     reviewCount: { type: Number, default: 0 },

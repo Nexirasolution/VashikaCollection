@@ -498,6 +498,7 @@ export default function ProductForm({ initial, productId }) {
         };
       }),
     };
+    payload.weight = Number(form.weight) || 0;
     delete payload.sku;
 
     const url = productId ? `/api/products/${productId}` : '/api/products';
@@ -575,6 +576,11 @@ export default function ProductForm({ initial, productId }) {
               onFocus={(e) => (e.target.style.borderColor = PEACH)}
               onBlur={(e) => (e.target.style.borderColor = LINE)}
             />
+          </div>
+          <div>
+            <label style={labelStyle}>Weight per piece (grams) *</label>
+            <input required type="number" min="1" style={inputStyle} value={form.weight || ''}
+              onChange={(e) => update('weight', e.target.value)} />
           </div>
           <div className="sm:col-span-2">
             <label style={labelStyle}>Description</label>

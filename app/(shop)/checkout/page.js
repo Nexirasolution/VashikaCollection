@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import toast from 'react-hot-toast';
 import { useCart, cartKey } from '@/components/CartContext';
 import { formatINR } from '@/lib/utils';
+import { INDIAN_STATES } from '@/lib/states';
 
 // White / black / gold theme
 const INK = '#0A0A0A';
@@ -62,18 +63,21 @@ export default function CheckoutPage() {
 
   // Total piece count across the cart — used by the shipping API to work
   // out order weight (totalQty × weight-per-piece from admin Settings).
-  const totalQty = items.reduce((sum, i) => sum + (i.qty || 0), 0);
+  const state = form.state;
+  const requestId = useRef(0);
 
   const fetchShipping = useCallback(async () => {
     setShippingLoading(true);
+    const id = ++requestId.current;
     try {
       const res = await fetch('/api/admin/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtotal: discountedSubtotal, totalQty })
+        body: JSON.stringify({ subtotal: discountedSubtotal, state, items })
       });
       const data = await res.json();
       if (res.ok) {
+        if (id !== requestId.current) return;
         setShipping(data.shippingCost);
         setFreeShippingAbove(data.freeShippingAbove);
       } else {
@@ -82,11 +86,16 @@ export default function CheckoutPage() {
     } catch {
       toast.error('Could not calculate shipping');
     } finally {
-      setShippingLoading(false);
+      if (id === requestId.current) setShippingLoading(false);
     }
-  }, [discountedSubtotal, totalQty]);
+  }, [discountedSubtotal, state, items]);
 
-  useEffect(() => { fetchShipping(); }, [fetchShipping]);
+  useEffect(() => {
+    if (state) { fetchShipping(); return; }
+    requestId.current++;
+    setShipping(null);
+    setShippingLoading(false);
+  }, [state, fetchShipping]);
 
   function update(field, value) { setForm((f) => ({ ...f, [field]: value })); }
 
@@ -149,7 +158,7 @@ export default function CheckoutPage() {
   }
 
   async function placeOrder() {
-    if (!form.name || !form.phone || !form.line1 || !form.city || !form.pincode) {
+    if (!form.name || !form.phone || !form.line1 || !form.city || !form.state || !form.pincode) {
       toast.error('Please fill all required fields'); return;
     }
     if (items.length === 0) { toast.error('Your cart is empty'); return; }
@@ -319,13 +328,16 @@ export default function CheckoutPage() {
                 onChange={(e) => update('city', e.target.value)}
                 className={inputClass}
               />
-              <input
-                placeholder="State"
+              <select
+                aria-label="State"
                 autoComplete="address-level1"
                 value={form.state}
                 onChange={(e) => update('state', e.target.value)}
                 className={inputClass}
-              />
+              >
+                <option value="">State *</option>
+                {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -408,7 +420,7 @@ export default function CheckoutPage() {
                     ? <span style={{ color: GOLD_DEEP, fontWeight: 500 }}>Free</span>
                     : shipping !== null
                       ? formatINR(shipping)
-                      : <span style={{ opacity: 0.6 }}>—</span>
+                      : <span style={{ opacity: 0.6 }}>Select your state</span>
                 }
               </span>
             </div>
