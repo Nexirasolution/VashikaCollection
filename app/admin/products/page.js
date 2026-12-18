@@ -7,6 +7,7 @@ import { Plus, Pencil, Trash2, Search, X, UploadCloud, ChevronLeft, ChevronRight
 import { formatINR } from '@/lib/utils';
 
 const PAGE_SIZE = 20;
+const STATE_KEY = 'adminProductsList';
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
@@ -17,6 +18,7 @@ export default function AdminProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest'); // newest | category | name | priceLow | priceHigh
   const [page, setPage] = useState(1);
+  const [restored, setRestored] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -31,10 +33,30 @@ export default function AdminProductsPage() {
     fetch('/api/categories').then((r) => r.json()).then((d) => setCategories(d.categories || []));
   }, []);
 
-  // Go back to page 1 whenever the search, filter or sort changes
+  // Restore the last view when coming back to this page
   useEffect(() => {
-    setPage(1);
-  }, [search, categoryFilter, sortBy]);
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STATE_KEY));
+      if (saved) {
+        setSearch(saved.search ?? '');
+        setCategoryFilter(saved.categoryFilter ?? 'all');
+        setSortBy(saved.sortBy ?? 'newest');
+        setPage(saved.page ?? 1);
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+
+  // Remember the current view
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      sessionStorage.setItem(
+        STATE_KEY,
+        JSON.stringify({ search, categoryFilter, sortBy, page })
+      );
+    } catch {}
+  }, [restored, search, categoryFilter, sortBy, page]);
 
   async function remove(id) {
     if (!confirm('Delete this product?')) return;
@@ -113,13 +135,19 @@ export default function AdminProductsPage() {
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-ink/40" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by name or SKU..."
             className="w-full pl-9 pr-8 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none"
           />
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => {
+                setSearch('');
+                setPage(1);
+              }}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-ink/40"
             >
               <X size={14} />
@@ -129,7 +157,10 @@ export default function AdminProductsPage() {
 
         <select
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none"
         >
           <option value="all">All Categories</option>
@@ -140,7 +171,10 @@ export default function AdminProductsPage() {
 
         <select
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
+          onChange={(e) => {
+            setSortBy(e.target.value);
+            setPage(1);
+          }}
           className="px-3 py-2 text-sm rounded-lg border border-brand-ink/10 outline-none"
         >
           <option value="newest">Sort: Newest</option>
