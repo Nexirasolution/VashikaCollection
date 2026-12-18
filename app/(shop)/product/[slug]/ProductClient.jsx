@@ -26,7 +26,6 @@ const LINE = '#E7E2D6';
 const GOLD = '#C9A24B';
 const GOLD_DEEP = '#8C6A12';
 const GOLD_BRIGHT = '#E0BC5F';
-const GOLD_LIGHT = '#FBF6E9';
 
 // Time each gallery image stays on screen before auto-advancing (ms).
 const AUTOPLAY_MS = 3500;
@@ -194,7 +193,7 @@ export default function ProductClient({ product, related }) {
           <div className="sm:sticky sm:top-10 sm:self-start">
             <div
               className="relative w-full h-[55vh] sm:h-auto sm:aspect-[4/5] overflow-hidden"
-              style={{ background: GOLD_LIGHT, borderRadius: '4px' }}
+              style={{ background: PAPER, borderRadius: '4px' }}
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
               onTouchStart={() => setPaused(true)}
@@ -252,7 +251,7 @@ export default function ProductClient({ product, related }) {
                     style={{
                       opacity: i === activeImage ? 1 : 0.45,
                       borderRadius: '3px',
-                      background: GOLD_LIGHT,
+                      background: PAPER,
                       boxShadow: i === activeImage ? `inset 0 -2px 0 ${GOLD}` : 'none',
                     }}
                     aria-label={`Show image ${i + 1}`}
@@ -292,7 +291,7 @@ export default function ProductClient({ product, related }) {
                     playsInline
                     preload="none"
                     className="w-full"
-                    style={{ borderRadius: '4px', background: GOLD_LIGHT }}
+                    style={{ borderRadius: '4px', background: PAPER }}
                   />
                 ))}
               </div>
