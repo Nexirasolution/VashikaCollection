@@ -8,6 +8,7 @@ import { Heart, ShoppingBag, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatINR } from '@/lib/utils';
 import { getVariantTotalStock } from '@/lib/stock';
+import { imgSrc, blurProps } from '@/lib/img';
 import { useWishlist } from '@/components/WhishlistContext';
 import { useCart } from '@/components/CartContext';
 
@@ -23,7 +24,7 @@ const FONT_SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 const OPTION_FIELDS = ['sleeveOptions', 'zipOptions'];
 
 // Grid is 2 cols on mobile, 3 on tablet, 4 on desktop, so each image is
-// about 50vw / 33vw / 25vw wide, not 100vw. This alone cuts image bytes a lot.
+// about 50vw / 33vw / 25vw wide, not 100vw. This picks smaller width variants.
 const DEFAULT_SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw';
 
 // Hoisted so these objects are not recreated on every render
@@ -52,7 +53,12 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
   const { isWishlisted, toggleWishlist } = useWishlist();
 
   const variant = product.variants?.[0];
-  const image = variant?.images?.[0] || '/placeholder.png';
+
+  // rawImage can be an old URL string or the new { base, blurDataURL, ... } object.
+  // `image` is always a plain string, safe for the cart and the <Image> loader.
+  const rawImage = variant?.images?.[0];
+  const image = imgSrc(rawImage) || '/placeholder.png';
+
   const price = product.basePrice || variant?.price || 0;
   const compareAt = variant?.compareAtPrice || 0;
   const discountPct = compareAt > price ? Math.round(((compareAt - price) / compareAt) * 100) : 0;
@@ -144,9 +150,9 @@ function ProductCard({ product, priority = false, sizes = DEFAULT_SIZES }) {
               alt={product.name}
               fill
               sizes={sizes}
-              quality={70}
               priority={priority}
               className={`object-cover ${outOfStock ? 'grayscale opacity-70' : ''}`}
+              {...blurProps(rawImage)}
             />
           </div>
         </Link>

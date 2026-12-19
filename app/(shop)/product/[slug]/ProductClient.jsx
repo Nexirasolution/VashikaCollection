@@ -9,6 +9,7 @@ import { ShoppingBag, Zap, Heart, Share2, ChevronLeft, ChevronRight, X } from 'l
 import { formatINR } from '@/lib/utils';
 import { getSizeStock, getCombinedStock } from '@/lib/stock';
 import { getSizePrice } from '@/lib/pricing';
+import { imgSrc, blurProps } from '@/lib/img';
 import { useCart } from '@/components/CartContext';
 import ColorSizeSelector from '@/components/ColorSizeSelector';
 import ProductCard from '@/components/ProductCard';
@@ -29,6 +30,10 @@ const GOLD_BRIGHT = '#E0BC5F';
 
 // Time each gallery image stays on screen before auto-advancing (ms).
 const AUTOPLAY_MS = 3500;
+
+// Same value for the visible image and the hidden preloaded one, so the browser
+// picks the same width variant and reuses the cached file.
+const GALLERY_SIZES = '(max-width:640px) 100vw, 480px';
 
 export default function ProductClient({ product, related }) {
   const router = useRouter();
@@ -52,6 +57,7 @@ export default function ProductClient({ product, related }) {
   useEffect(() => setMounted(true), []);
 
   const images = activeVariant?.images || [];
+  const nextImageItem = images.length > 1 ? images[(activeImage + 1) % images.length] : null;
 
   // Auto-advance the gallery. The timer restarts whenever the image changes
   // (including manual taps/clicks), and pauses while hovering or touching.
@@ -137,22 +143,23 @@ export default function ProductClient({ product, related }) {
     if (stock !== Infinity) setQty((q) => Math.min(q, Math.max(stock, 1)));
   }
 
+  // Cart stores plain strings for images, so cart/checkout render them with no changes.
   function buildCartPayload() {
     return {
       productId: product._id,
       variantId: activeVariant._id,
       comboId: null,
       name: product.name,
-      image: activeVariant.images?.[0],
+      image: imgSrc(activeVariant.images?.[0]),
       color: activeVariant.color,
       size: activeSize,
       sleeveType: activeSleeve,
       zipType: activeZip,
       pantOption: selectedPant
-        ? { id: selectedPant._id, name: selectedPant.name, price: selectedPant.price, image: selectedPant.image, sku: selectedPant.sku }
+        ? { id: selectedPant._id, name: selectedPant.name, price: selectedPant.price, image: imgSrc(selectedPant.image), sku: selectedPant.sku }
         : null,
       shawlOption: selectedShawl
-        ? { id: selectedShawl._id, name: selectedShawl.name, price: selectedShawl.price, image: selectedShawl.image, sku: selectedShawl.sku }
+        ? { id: selectedShawl._id, name: selectedShawl.name, price: selectedShawl.price, image: imgSrc(selectedShawl.image), sku: selectedShawl.sku }
         : null,
       price: unitPrice,
       qty,
@@ -201,21 +208,31 @@ export default function ProductClient({ product, related }) {
             >
               {images[activeImage] && (
                 <Image
-                  key={images[activeImage]}
-                  src={images[activeImage]}
+                  key={imgSrc(images[activeImage])}
+                  src={imgSrc(images[activeImage])}
                   alt={product.name}
                   fill
-                  sizes="(max-width:640px) 100vw, 480px"
-                  quality={75}
+                  sizes={GALLERY_SIZES}
                   className="object-contain"
                   priority={activeImage === 0}
                   fetchPriority={activeImage === 0 ? 'high' : 'auto'}
+                  {...blurProps(images[activeImage])}
                 />
               )}
 
-              {/* Warm the next image so tapping the arrow feels instant */}
-              {images.length > 1 && images[(activeImage + 1) % images.length] && (
-                <link rel="prefetch" as="image" href={images[(activeImage + 1) % images.length]} />
+              {/* Preload the next image with the same srcset/sizes the browser will pick
+                  later, so the cached file is reused and the arrow feels instant. */}
+              {nextImageItem && (
+                <Image
+                  key={`next-${imgSrc(nextImageItem)}`}
+                  src={imgSrc(nextImageItem)}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  sizes={GALLERY_SIZES}
+                  loading="eager"
+                  className="object-contain opacity-0 pointer-events-none"
+                />
               )}
 
               {images.length > 1 && (
@@ -243,9 +260,9 @@ export default function ProductClient({ product, related }) {
 
             {images.length > 1 && (
               <div className="hidden sm:flex gap-3 mt-3">
-                {images.map((img, i) => (
+                {images.map((im, i) => (
                   <button
-                    key={img}
+                    key={imgSrc(im)}
                     onClick={() => setActiveImage(i)}
                     className="relative w-12 h-[60px] overflow-hidden shrink-0 transition-opacity"
                     style={{
@@ -256,7 +273,7 @@ export default function ProductClient({ product, related }) {
                     }}
                     aria-label={`Show image ${i + 1}`}
                   >
-                    <Image src={img} alt="" fill sizes="48px" quality={40} className="object-contain" />
+                    <Image src={imgSrc(im)} alt="" fill sizes="48px" className="object-contain" />
                   </button>
                 ))}
               </div>
@@ -280,7 +297,7 @@ export default function ProductClient({ product, related }) {
               </button>
             </div>
 
-            {/* preload="none": videos no longer download anything until played */}
+            {/* preload="none": videos don't download anything until played */}
             {product.videos?.length > 0 && (
               <div className="mt-4 flex flex-col gap-3">
                 {product.videos.map((url) => (
@@ -506,12 +523,12 @@ export default function ProductClient({ product, related }) {
 
               <div className="relative w-full aspect-square" style={{ background: PAPER, borderRadius: '4px', overflow: 'hidden' }}>
                 <Image
-                  src={sizeChartImages[sizeChartIndex]}
+                  src={imgSrc(sizeChartImages[sizeChartIndex])}
                   alt={`Size chart ${sizeChartIndex + 1} of ${sizeChartImages.length}`}
                   fill
                   className="object-contain"
                   sizes="448px"
-                  quality={80}
+                  {...blurProps(sizeChartImages[sizeChartIndex])}
                 />
                 {sizeChartImages.length > 1 && (
                   <>
